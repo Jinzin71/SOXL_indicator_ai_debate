@@ -73,3 +73,11 @@ def is_trading_day(d: dt.date) -> bool:
 def us_session_for_report(now: dt.datetime) -> dt.date:
     """The US date a Korean-morning report covers: the previous calendar day."""
     return now.astimezone(KST).date() - dt.timedelta(days=1)
+
+
+def last_session_for_report(report: dt.date) -> dt.date:
+    """The latest US trading day before the Korean report date."""
+    d = report - dt.timedelta(days=1)
+    while not is_trading_day(d):
+        d -= dt.timedelta(days=1)
+    return d

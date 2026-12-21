@@ -21,6 +21,8 @@ import math
 import re
 from statistics import NormalDist
 
+from market_risk import uscal
+
 SYMBOL = re.compile(r"^SPXW?\s+(\d{6})([CP])(\d{8})$")
 RATE, DIV = 0.04, 0.013
 BAND = 0.15
@@ -109,3 +111,29 @@ def build_chain(rows: dict[str, dict], spot: float, today: dt.date, asof: str = 
                 }
             )
     return {"spot": spot, "asof": asof, "options": out, "dropped_strikes": dropped}
+
+
+def apply_flip(snap: dict, flip: float | None, spot: float, live_spot: bool, asof: str) -> dict:
+    """Write the flip into the snapshot, under the session the option chain belongs to.
+
+    On a Korean morning FRED and Cboe still end one session back while the chain is from the
+    latest close. With a live SPX level the snapshot's session moves to that close (the older
+    cards then show their own dates). Without one the flip would be paired with, and recorded
+    for, the previous session, so it is dropped and the 50-day panel is used.
+    """
+    latest = uscal.last_session_for_report(dt.date.fromisoformat(snap["report_date"]))
+    stale = dt.date.fromisoformat(snap["session"]) < latest
+    if flip is None:
+        snap["gamma"] = {"error": "no flip found"}
+    elif stale and not live_spot:
+        snap["gamma"] = {"error": f"no SPX level for the {latest} session"}
+    else:
+        if stale:
+            snap["session"] = latest.isoformat()
+        snap["gamma"] = {
+            "flip": round(flip, 2),
+            "spot": spot,
+            "asof": asof,
+            "source": "Clear Street",
+        }
+    return snap

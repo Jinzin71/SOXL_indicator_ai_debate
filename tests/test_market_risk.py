@@ -239,3 +239,27 @@ def test_nyse_holidays():
     # Korean Saturday morning 2026-12-26 covers US Friday 12-25 (Christmas): skip
     now = dt.datetime(2026, 12, 25, 22, 23, tzinfo=dt.UTC)
     assert not uscal.is_trading_day(uscal.us_session_for_report(now))
+
+
+def test_clearstreet_flip_belongs_to_the_latest_session():
+    from market_risk import clearstreet
+
+    def snap(session, report="2026-12-22"):
+        return {"report_date": report, "session": session}
+
+    # morning run: indicators end 12/18, the chain and the SPX level are from the 12/21 close
+    s = clearstreet.apply_flip(snap("2026-12-18"), 7340.923, 7349.16, True, "x")
+    assert s["session"] == "2026-12-21"
+    assert (s["gamma"]["flip"], s["gamma"]["spot"]) == (7340.92, 7349.16)
+    # no SPX level: never pair the new flip with the old close
+    s = clearstreet.apply_flip(snap("2026-12-18"), 7340.92, 7301.33, False, "x")
+    assert s["session"] == "2026-12-18" and "flip" not in s["gamma"]
+    # indicators already current: nothing moves, the snapshot's own close is fine
+    s = clearstreet.apply_flip(snap("2026-12-21"), 7340.92, 7349.16, False, "x")
+    assert s["session"] == "2026-12-21" and s["gamma"]["flip"] == 7340.92
+    # weekend and holiday gaps: a Sunday run and the day after Christmas
+    s = clearstreet.apply_flip(snap("2026-12-18", "2026-12-20"), 7307.39, 7301.33, True, "x")
+    assert s["session"] == "2026-12-18"
+    s = clearstreet.apply_flip(snap("2026-12-23", "2026-12-26"), 7300.0, 7310.0, True, "x")
+    assert s["session"] == "2026-12-24"
+    assert "flip" not in clearstreet.apply_flip(snap("2026-12-21"), None, 1.0, True, "x")["gamma"]

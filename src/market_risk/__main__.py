@@ -150,17 +150,15 @@ def main(argv=None) -> int:
         chain_d = clearstreet.build_chain(rows, spot, today, asof=f"Clear Street {today}")
         chain = gamma.load_chain_file(json.dumps(chain_d).encode())
         f = gamma.flip(chain, today)
-        snap["gamma"] = (
-            {"flip": round(f, 2), "spot": spot, "asof": chain["asof"], "source": "Clear Street"}
-            if f is not None
-            else {"error": "no flip found", "contracts": len(chain["options"])}
-        )
+        clearstreet.apply_flip(snap, f, spot, a.spot is not None, chain["asof"])
         Path(a.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1), "utf-8")
         expiries = sorted({o["expiry"] for o in chain_d["options"]})
         print(
             json.dumps(
                 {
                     "flip": snap["gamma"].get("flip"),
+                    "error": snap["gamma"].get("error"),
+                    "session": snap["session"],
                     "spot": spot,
                     "contracts_read": len(rows),
                     "contracts_used": len(chain["options"]),
