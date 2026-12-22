@@ -2,8 +2,9 @@
 
 The live-brief workflow computes and logs them; nothing is recomputed or reinterpreted here.
 The alert model failed its final evaluation (README) and its bar is wide (about +/-54% in three
-sessions in December 2026), so its "정상" is shown as reference (tone ``ref``) and never counted as
-calm. ``signals`` gives no combined score, only each signal's own state.
+sessions in December 2026), so its quiet state is not shown at all; only a warning is, as
+reference. The next-day frequency is shown instead and never counted as calm or alarm.
+``signals`` gives no combined score, only each signal's own state.
 """
 
 from __future__ import annotations
@@ -92,16 +93,15 @@ def signals(level: str, s: dict | None) -> list[dict]:
     if not s:
         return out + [
             {"name": n, "value": "자료 없음", "detail": "SOXL 브리핑 누락", "tone": "none"}
-            for n in ("SOXL 큰 변동 경보", "하락장 경고", "SOXL 20일선")
+            for n in ("다음 날 ±5% 이상", "하락장 경고", "SOXL 20일선")
         ]
-    word, tone = STAGES.get(s["stage"], STAGES["ABSTAIN"])
-    b = s["barrier_pct"]
+    recent = s["next_day"]["recent"]
     out.append(
         {
-            "name": "SOXL 큰 변동 경보",
-            "value": word,
-            "detail": (f"3거래일 ±{b:.0f}% 기준" if b else "3거래일 기준") + " · 참고용",
-            "tone": tone,
+            "name": "다음 날 ±5% 이상",
+            "value": f"{recent}%" if recent is not None else "자료 없음",
+            "detail": "비슷한 날의 최근 3년 빈도" if recent is not None else "계산 자료 부족",
+            "tone": "ref" if recent is not None else "none",
         }
     )
     st = s["bear"]["state"]
@@ -110,7 +110,9 @@ def signals(level: str, s: dict | None) -> list[dict]:
         {
             "name": "하락장 경고",
             "value": {"ON": "켜짐", "OFF": "꺼짐"}.get(st, "확인 불가"),
-            "detail": "QQQ 기준선 대비" + (f" {m * 100:+.1f}%" if m is not None else " 확인 불가"),
+            "detail": f"QQQ가 기준선보다 {abs(m) * 100:.1f}% {'위' if m >= 0 else '아래'}"
+            if m is not None
+            else "QQQ 기준선 확인 불가",
             "tone": {"ON": "alarm", "OFF": "ok"}.get(st, "none"),
         }
     )
@@ -127,6 +129,15 @@ def signals(level: str, s: dict | None) -> list[dict]:
     if not ma.get("direction"):
         out[-1]["detail"] = "계산 자료 부족"
     return out
+
+
+def model_warning(s: dict | None) -> str | None:
+    """The research alert model is shown only when it fires: its quiet state says little."""
+    if not s or STAGES.get(s["stage"], STAGES["ABSTAIN"])[1] != "watch":
+        return None
+    b = s["barrier_pct"]
+    span = f"3거래일 ±{b:.0f}%" if b else "3거래일"
+    return f"연구용 큰 변동 모델이 '{STAGES[s['stage']][0]}'를 냈어 ({span} 기준, 참고용)."
 
 
 def agreement(sig: list[dict]) -> str:

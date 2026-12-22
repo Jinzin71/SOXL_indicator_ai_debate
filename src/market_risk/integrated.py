@@ -1,87 +1,153 @@
-"""The first image of the daily message: every source read together (risk, SOXL, ECC, AgentNews).
+"""The integrated reading: a 30-second cover, then the pages that explain it.
 
 Numbers and signal states are drawn from the snapshot by rule; the sentences are Claude's
-(narrative.json). Text that does not fit its panel is an error, never clipped silently.
+(narrative.json). A cover sentence that would take too many lines is an error, never clipped.
 """
 
 from __future__ import annotations
 
-import textwrap
-
-from market_risk import explain, macro, soxl
-from market_risk.render import (
-    _SHIFT,
-    BLUE,
+from market_risk import explain, layout, macro, soxl
+from market_risk.layout import (
+    ACCENT,
     DOWN,
     GRID,
     INK,
-    LEVEL,
-    RED,
+    LINE_A,
     SUB,
     UP,
-    Canvas,
+    Badge,
+    Card,
+    Chart,
+    Gap,
+    Row,
+    Text,
+    TextTooWide,
+)
+from market_risk.render import (
+    DIRECTION_KEY,
+    LEVEL,
     _kdate,
     _line,
     _md,
-    _sign,
-    fx,
-    fy,
+    _move,
+    banner,
+    meaning,
 )
 
-SOXL_NOTE_H = 122  # room for the 'what it means' strip
-ISSUES_H = 193  # the research panel between SOXL and AgentNews
-HEIGHT = 1650 + SOXL_NOTE_H + ISSUES_H
-TONE = {  # text, background
-    "ok": LEVEL["완화"][:2],
-    "watch": LEVEL["주의"][:2],
-    "alarm": LEVEL["위험"][:2],
-    "ref": LEVEL["보류"][:2],
-    "none": LEVEL["보류"][:2],
+__all__ = ["TextTooWide", "caption", "draw"]
+
+TONE = {  # value colour
+    "ok": LEVEL["완화"][0],
+    "watch": LEVEL["주의"][0],
+    "alarm": LEVEL["위험"][0],
+    "ref": INK,
+    "none": LEVEL["보류"][0],
 }
-WIDTH_FULL = 1000  # usable text width of a full-width panel
 
 
-class TextTooWide(ValueError):
-    pass
+def _tile(name: str, value: str, detail: str, color: str, badge: str | None = None) -> Card:
+    return Card(
+        [
+            Text(name, 30, SUB, "bold"),
+            Text(value, 54, color, "bold"),
+            Text(detail, 28, SUB),
+            Badge(badge) if badge else None,
+        ]
+    )
 
 
-def _fit(c: Canvas, x, y, s, size, width, **kw) -> None:
-    """Draw one line and check its real rendered width."""
-    c.text(x, y, s, size, **kw)
-    t = c.fig.texts[-1]
-    w = t.get_window_extent(c.fig.canvas.get_renderer()).width
-    if w > width:
-        cut = int(len(s) * width / w)
-        raise TextTooWide(f"{len(s)} characters, room for about {cut}: {s}")
+def _signal_tile(x: dict, badge: str | None) -> Card:
+    value, color = x["value"], TONE[x["tone"]]
+    if x["name"] == "SOXL 20일선":  # a price direction, so it follows the up / down colours
+        for word, arrow, c in (("상승", "▲", UP), ("하락", "▼", DOWN)):
+            if value.startswith(word):
+                value, color = f"{arrow} {value}", c
+    return _tile(x["name"], value, x["detail"], color, badge)
 
 
-def _soxl_panel(c: Canvas, s: dict | None, note: str) -> None:
-    c.box(28, 680, 1042, 330 + SOXL_NOTE_H)
-    c.text(48, 715, "SOXL 상태", 21, INK, "bold")
+def _close_tile(s: dict | None, badge: str | None) -> Card:
+    t = (s or {}).get("technical")
+    if not t:
+        return _tile("SOXL 종가", "자료 없음", "SOXL 브리핑 누락", SUB)
+    move, col = _move(t["change_pct_1d"], ".2f", "%")
+    return _tile(f"SOXL {_md(s['as_of'])} 종가", f"${t['close']:,.2f}", move, col, badge)
+
+
+def _watch(narr: dict) -> Card | None:
+    """ "<date time> <event> → <how to read it>" lines, the reading set small under the event."""
+    body = [Text("확인할 것", 40, INK, "bold")]
+    for i in (1, 2, 3):
+        line = narr.get(f"watch_{i}")
+        if not line:
+            continue
+        event, _, reading = line.partition("→")
+        body += [Gap(8), Text(event.strip(), 34, INK, "bold", max_lines=2)]
+        if reading.strip():
+            body.append(Text(reading.strip(), 30, SUB, max_lines=2))
+    return Card(body, gap=2) if len(body) > 1 else None
+
+
+def _cover(snap: dict, narr: dict, out_dir) -> list[str]:
+    level = snap["judgment"]["level"]
+    s = snap.get("soxl")
+    badge = f"{_md(s['as_of'])} 값 · 오늘 아님" if s and s["stale"] else None
+    sig = soxl.signals(level, s)
+    warn = soxl.model_warning(s)
+    blocks = [
+        banner(
+            level,
+            f"시장 위험  {level}",
+            [
+                Text(narr["overall_title"], 40, INK, "bold", max_lines=2),
+                Text(narr["overall_sub"], 34, max_lines=3),
+            ],
+        ),
+        Row([_close_tile(s, badge), _signal_tile(sig[1], badge)]),
+        Row([_signal_tile(sig[2], badge), _signal_tile(sig[3], badge)]),
+        Card([Text(warn, 30, LEVEL["주의"][0], "bold")], bg=LEVEL["주의"][1]) if warn else None,
+        _watch(narr),
+        Card(
+            [Text("다음 장부터 이유와 지표를 설명해. 매매 지시가 아니야.", 26, SUB),
+             Text(DIRECTION_KEY, 26, SUB)],
+            bg=None,
+            pad=8,
+        ),
+    ]  # fmt: skip
+    names = layout.render(
+        out_dir,
+        "integrated",
+        "오늘의 시장",
+        f"{_kdate(snap['report_date'])} · 미국 {_md(snap['session'])} 마감",
+        blocks,
+    )
+    if len(names) > 1:
+        raise TextTooWide("the cover runs onto a second image: shorten overall_* and watch_*")
+    return names
+
+
+def _soxl_card(s: dict | None, note: str) -> Card:
+    head = [Text("SOXL 지표", 40, INK, "bold")]
     if not s:
-        c.text(48, 770, "오늘은 SOXL 브리핑 자료를 받지 못했어.", 16, SUB)
-        _fit(c, 48, 810, note, 17, WIDTH_FULL)
-        return
-    t = s["technical"]
-    asof = f"{_md(s['as_of'])} 종가 기준" + ("  (최신 마감보다 늦은 자료)" if s["stale"] else "")
-    c.text(1045, 716, asof, 13, RED if s["stale"] else SUB, ha="right")
-    rows = s["closes"]
-    if len(rows) >= 2:
-        ax = c.axes(90, 765, 410, 150)
+        return Card(head + [Text("오늘은 SOXL 브리핑 자료를 받지 못했어.", 30, SUB),
+                            Text(note, 32)])  # fmt: skip
+    t, rows = s["technical"], s["closes"]
+    stale = "  (최신 마감보다 늦은 자료)" if s["stale"] else ""
+    body = head + [Text(f"{_md(s['as_of'])} 종가 기준{stale}", 28, SUB)]
+
+    def plot(ax):
         ax.fill_between(
-            range(len(rows)), [r[2] for r in rows], [r[3] for r in rows], color="#e4ecf7"
+            range(len(rows)), [r[2] for r in rows], [r[3] for r in rows], color="#dbe6f5"
         )
-        _line(ax, [_md(r[0]) for r in rows], [r[1] for r in rows], BLUE)
+        _line(ax, [_md(r[0]) for r in rows], [r[1] for r in rows], LINE_A)
         ax.grid(axis="y", color=GRID)
-        c.text(90, 748, "파란 선 종가   ·   옅은 띠 E밴드(20일 평균 ±15%)", 12, SUB)
+
+    if len(rows) >= 2:
+        body += [Text("선은 종가, 옅은 띠는 E밴드(20일 평균 ±15%)", 26, SUB), Chart(330, plot)]
     if t:
-        c.text(540, 765, f"${t['close']:,.2f}", 30, INK, "bold")
-        chg = t["change_pct_1d"]
-        c.text(700, 768, _sign(chg, ".2f") + "%", 18, UP if chg >= 0 else DOWN, "bold")
         lo, up = t["e_lower"], t["e_upper"]
         where = "상단 위" if t["close"] > up else "하단 아래" if t["close"] < lo else "안"
         facts = [
-            ("E밴드", f"{lo:.2f} ~ {up:.2f}  ({where})"),
+            ("E밴드", f"{lo:.2f} ~ {up:.2f} ({where})"),
             ("RSI / Signal", f"{t['rsi']:.1f} / {t['rsi_signal']:.1f}"),
             ("스토캐스틱 K / D", f"{t['sto_k']:.1f} / {t['sto_d']:.1f}"),
         ]
@@ -89,116 +155,94 @@ def _soxl_panel(c: Canvas, s: dict | None, note: str) -> None:
         facts = [("지표", "계산 자료 부족")]
     n = s["next_day"]
     if n["recent"] is not None:
-        facts.append(
-            (
-                "다음 날 ±5% 이상",
-                f"최근 3년 {n['recent']}% (상승 {n['recent_up']} · 하락 {n['recent_down']})",
-            )
-        )
+        facts.append(("±5% 넘긴 날", f"상승 {n['recent_up']}% · 하락 {n['recent_down']}%"))
     if s["swing"]["count"] is not None:
         facts.append(("스윙 조건", f"{s['swing']['count']} / 3 충족"))
-    for i, (k, v) in enumerate(facts):
-        c.text(540, 810 + i * 28, k, 14, SUB)
-        c.text(700, 810 + i * 28, v, 14, INK, "bold")
-    _fit(c, 48, 958, note, 17, WIDTH_FULL)
-    c.text(
-        48,
-        988,
-        "변동 경보 모델은 최종 검증에서 불합격한 연구용이라 참고만 해. "
-        "빈도는 과거 통계이고 예측이 아니야.",
-        12,
-        SUB,
-    )
-    c.meaning(42, 1004, 1014, 112, explain.soxl(s))
+    body += [Row([Text(k, 30, SUB), Text(v, 30, INK, "bold", ha="right")]) for k, v in facts]
+    body += [
+        Gap(6),
+        Text(note, 32),
+        Text("빈도는 과거 통계이고 예측이 아니야.", 26, SUB),
+        meaning(explain.soxl(s)),
+    ]
+    return Card(body, gap=10)
 
 
-def draw(snap: dict, narr: dict, path) -> None:
-    c = Canvas(HEIGHT)
-    level = snap["judgment"]["level"]
+def _bullets(title: str, asof: str, lines: list[str], old: bool = False) -> Card:
+    body = [Text(title, 40, INK, "bold")]
+    if asof:
+        body.append(Text(asof, 26, LEVEL["위험"][0] if old else SUB))
+    return Card(body + [Text("•  " + x, 32) for x in lines], gap=12)
+
+
+def _details(snap: dict, narr: dict, out_dir) -> list[str]:
     s = snap.get("soxl")
-    c.header(
-        "오늘의 시장 종합 해석",
-        f"{_kdate(snap['report_date'])}   /   미국 {_md(snap['session'])} 마감",
-    )
-    ink, bg, _ = LEVEL.get(level, LEVEL["보류"])
-    c.box(28, 138, 1042, 108, bg)
-    _fit(
-        c, 50, 172, f"{level}  |  {narr['overall_title']}", 25, WIDTH_FULL, color=ink, weight="bold"
-    )
-    _fit(c, 50, 218, narr["overall_sub"], 17, WIDTH_FULL)
-
-    sig = soxl.signals(level, s)
-    for i, x in enumerate(sig):
-        left = 28 + i * 263.5
-        col, tint = TONE[x["tone"]]
-        c.box(left, 263, 252, 137)
-        c.box(left + 14, 312, 224, 44, tint, r=8)
-        c.text(left + 18, 290, x["name"], 15, SUB, "bold")
-        c.text(left + 126, 334, x["value"], 21, col, "bold", ha="center")
-        c.text(left + 18, 378, x["detail"], 13, SUB)
-
-    c.box(28, 417, 1042, 246)
-    c.text(48, 452, "한 번에 읽으면", 21, INK, "bold")
-    c.text(1045, 453, soxl.agreement(sig), 14, SUB, ha="right")
+    sig = soxl.signals(snap["judgment"]["level"], s)
+    together = [Text("한 번에 읽으면", 40, INK, "bold"), Text(soxl.agreement(sig), 28, SUB)]
     for i, tag in enumerate(("맞는 점", "엇갈리는 점", "SOXL엔")):
-        y = 502 + i * 42
-        c.text(48, y, tag, 14, BLUE, "bold")
-        _fit(c, 150, y, narr[f"overall_{i + 1}"], 18, 900)
-    c.fig.text(fx(48), fy(622), "●", fontsize=8, color=SUB, va="center")
-    c.text(66, 622, macro.line(snap["macro"]) or "공식 거시 지표를 받지 못했어.", 14, SUB)
+        together += [Gap(8), Text(tag, 30, ACCENT, "bold"), Text(narr[f"overall_{i + 1}"], 32)]
+    together += [
+        Gap(8),
+        Text(macro.line(snap["macro"]) or "공식 거시 지표를 받지 못했어.", 26, SUB),
+    ]
 
-    _soxl_panel(c, s, narr["soxl_note"])
+    paths = [
+        Text("SOXL, 앞으로의 갈림길", 40, INK, "bold"),
+        Text("조건이 맞을 때의 경로이고 예측이 아니야", 26, SUB),
+    ]
+    for tag, key, col in (
+        ("▲ 상방", "path_up", UP),
+        ("● 중립", "path_mid", SUB),
+        ("▼ 하방", "path_down", DOWN),
+    ):
+        paths += [Gap(8), Text(tag, 30, col, "bold"), Text(narr[key], 32)]
 
-    _SHIFT[0] = SOXL_NOTE_H  # the rows below keep their own coordinates
-    c.box(28, 1027, 1042, 176)
-    c.text(48, 1062, "SOXL 조사에서 이어 보는 쟁점", 21, INK, "bold")
     rs = snap.get("ecc") or {"error": "missing"}
     if rs.get("error"):
-        c.text(48, 1106, "오늘은 ECC 조사 보고서를 받지 못했어.", 15, SUB)
+        issues = _bullets(
+            "SOXL 조사에서 이어 보는 쟁점", "", ["오늘은 ECC 조사 보고서를 받지 못했어."]
+        )
     else:
-        asof = f"ECC 보고서 {_md(rs['date'])}판" + ("  (오래된 자료)" if rs["old"] else "")
-        c.text(1045, 1063, asof, 13, RED if rs["old"] else SUB, ha="right")
-        for i in (1, 2, 3):
-            if narr.get(f"issue_{i}"):
-                _fit(c, 48, 1072 + i * 34, "•  " + narr[f"issue_{i}"], 17, WIDTH_FULL)
-
-    _SHIFT[0] = SOXL_NOTE_H + ISSUES_H
-    c.box(28, 1027, 1042, 176)
-    c.text(48, 1062, "AgentNews가 더 알려 준 것", 21, INK, "bold")
+        issues = _bullets(
+            "SOXL 조사에서 이어 보는 쟁점",
+            f"ECC 보고서 {_md(rs['date'])}판" + ("  (오래된 자료)" if rs["old"] else ""),
+            [narr[f"issue_{i}"] for i in (1, 2, 3) if narr.get(f"issue_{i}")],
+            rs["old"],
+        )
     an = snap["agentnews"]
     if an.get("error"):
-        for i, ln in enumerate(textwrap.wrap(an["error"], 60)[:2]):
-            c.text(48, 1106 + i * 32, ln, 15, SUB)
+        agent = _bullets("AgentNews가 더 알려 준 것", "", [an["error"]])
     else:
-        c.text(1045, 1063, "00:00 UTC 판", 13, SUB, ha="right")
-        for i in (1, 2, 3):
-            if narr.get(f"agent_{i}"):
-                _fit(c, 48, 1072 + i * 34, "•  " + narr[f"agent_{i}"], 17, WIDTH_FULL)
-
-    c.box(28, 1220, 1042, 176)
-    c.text(48, 1255, "SOXL, 앞으로의 갈림길", 21, INK, "bold")
-    c.text(1045, 1256, "조건이 맞을 때의 경로이고 예측이 아니야", 13, SUB, ha="right")
-    for i, (tag, key, col) in enumerate(
-        (("상방", "path_up", UP), ("중립", "path_mid", "#a87800"), ("하방", "path_down", DOWN))
-    ):
-        y = 1299 + i * 34
-        c.text(48, y, tag, 15, col, "bold")
-        _fit(c, 100, y, narr[key], 17, 950)
-
-    c.box(28, 1413, 1042, 170)
-    c.text(48, 1447, "이번에 확인할 것", 21, INK, "bold")
-    for i in (1, 2, 3):
-        if narr.get(f"watch_{i}"):
-            _fit(c, 48, 1455 + i * 32, "•  " + narr[f"watch_{i}"], 17, WIDTH_FULL)
-
-    c.footer(
-        [
-            "자료  SOXL 브리핑(Yahoo Finance) · ECC 조사 보고서 · AgentNews · FRED · 미국 재무부 "
-            "· Cboe   /   매매 지시가 아니야"
-        ],
-        y=1615,
+        agent = _bullets(
+            "AgentNews가 더 알려 준 것",
+            "00:00 UTC 판",
+            [narr[f"agent_{i}"] for i in (1, 2, 3) if narr.get(f"agent_{i}")],
+        )
+    blocks = [
+        Card(together, gap=4),
+        Card(paths, gap=4),
+        _soxl_card(s, narr["soxl_note"]),
+        issues,
+        agent,
+        Card(
+            [Text("자료  SOXL 브리핑(Yahoo Finance) · ECC 조사 보고서 · AgentNews · FRED · "
+                  "미국 재무부 · Cboe", 26, SUB)],
+            bg=None,
+            pad=8,
+        ),
+    ]  # fmt: skip
+    return layout.render(
+        out_dir,
+        "detail",
+        "해설",
+        f"{_kdate(snap['report_date'])} · SOXL과 시장을 함께 본 것",
+        blocks,
     )
-    c.save(path)
+
+
+def draw(snap: dict, narr: dict, out_dir) -> tuple[list[str], list[str]]:
+    """File names of the cover and of the explanation pages."""
+    return _cover(snap, narr, out_dir), _details(snap, narr, out_dir)
 
 
 def caption(snap: dict, narr: dict) -> str:
@@ -209,11 +253,15 @@ def caption(snap: dict, narr: dict) -> str:
     s = snap.get("soxl")
     t = (s or {}).get("technical")
     if t:
+        move, _ = _move(t["change_pct_1d"], ".2f", "%")
+        recent = s["next_day"]["recent"]
         lines += [
             "",
-            f"SOXL ${t['close']:,.2f} ({t['change_pct_1d']:+.2f}%, {_md(s['as_of'])} 종가) · "
-            f"변동 경보 {soxl.STAGES.get(s['stage'], soxl.STAGES['ABSTAIN'])[0]}",
+            f"SOXL ${t['close']:,.2f} ({move}, {_md(s['as_of'])} 종가)"
+            + (f" · 다음 날 ±5% 이상 {recent}%" if recent is not None else ""),
         ]
+        if soxl.model_warning(s):
+            lines.append(soxl.model_warning(s))
     lines += ["", f"확인할 것: {narr['watch_1']}"]
     if snap["agentnews"].get("url"):
         lines += ["", f"AgentNews 원문: {snap['agentnews']['url']}"]
