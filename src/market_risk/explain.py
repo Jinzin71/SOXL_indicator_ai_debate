@@ -108,8 +108,10 @@ def heat(h: dict) -> list[str]:
             f"지난 1년 중 5일 평균에서 지금보다 더 {side} 벌어진 날은 {h['rarer_pct']}%였어."
         )
     v = h["volume_ratio"]
-    size = "적게" if v < 0.8 else "많이" if v > 1.2 else "비슷하게"
-    out.append(f"거래량은 앞선 5일 평균의 {v:.2f}배로, 평소보다 {size} 거래됐어.")
-    if size == "비슷하게":
-        out[-1] = f"거래량은 앞선 5일 평균의 {v:.2f}배로, 평소와 비슷해."
+    if v < 0.8 or v > 1.2:
+        size = "적게" if v < 0.8 else "많이"
+        out.append(f"거래량은 앞선 5일 평균의 {v:.2f}배로, 평소보다 {size} 거래됐어.")
+    else:
+        out.append(f"거래량은 앞선 5일 평균의 {v:.2f}배로, 평소와 비슷해.")
+    out.append("평균선은 지난 가격을 요약한 선일 뿐이라, 거기서 반등한다는 보장은 없어.")
     return out

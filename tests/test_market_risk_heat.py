@@ -18,7 +18,8 @@ def test_check_computes_averages_gap_and_volume():
     b = bars([10.0] * 200 + [10, 10, 10, 10, 15])
     b[-1]["volume"] = 50
     h = heat.check(b, b[-1]["date"], 15.0)
-    assert (h["ma5"], h["ma10"], h["ma20"]) == (11.0, 10.5, 10.25)
+    assert (h["ma5"], h["ma20"], h["gap20_pct"]) == (11.0, 10.25, 46.34)
+    assert heat.sharp(h) == "단기 급등" and heat.sharp(h | {"rarer_pct": 50}) is None
     assert h["gap5_pct"] == 36.36 and h["volume_ratio"] == 0.5 and h["rarer_pct"] == 0
     text = " ".join(explain.heat(h))
     assert "위로 벌어진 날은 0%" in text and "0.50배" in text and "적게" in text
@@ -44,3 +45,11 @@ def test_parse_chart_adjusts_and_drops_empty_rows():
     }
     rows = heat.parse_chart(json.dumps({"chart": {"result": [res]}}))
     assert rows == [{"date": "2026-12-21", "close": 19.0, "volume": 5}]
+
+
+def test_soxx_against_its_200_day_average():
+    b = bars([100.0] * 199 + [120])
+    x = heat.long_trend(b, b[-1]["date"])
+    assert x == {"close": 120.0, "ma200": 100.1, "gap_pct": 19.88}
+    with pytest.raises(RuntimeError, match="fewer than 200"):
+        heat.long_trend(b[1:], b[-1]["date"])
