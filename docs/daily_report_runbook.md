@@ -2,9 +2,10 @@
 
 The scheduled Claude run follows this file. It sends ONE Telegram message a day: an album of
 phone-sized images with one caption, in the order of `pages.json`: the 30-second cover
-(`integrated.png`), the explanation (`detail*.png`), the US market risk check (`daily*.png`) and,
+(`integrated.png`), the overheating check (`heat.png`, when price data was read), the
+explanation (`detail*.png`), the US market risk check (`daily*.png`) and,
 only on the day the risk level changes, the judgment history (`history*.png`). The number of
-images therefore varies (usually 7, 8 with the history; Telegram takes at most 10). Do not modify code
+images therefore varies (usually 8, 9 with the history; Telegram takes at most 10). Do not modify code
 during a run. All report text is Korean, casual tone ("~했어", "~야"), for a reader who does not
 know finance terms. Never print secret values.
 
