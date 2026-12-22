@@ -1,0 +1,46 @@
+import datetime as dt
+import json
+
+import pytest
+
+from market_risk import explain, heat
+
+
+def bars(closes, volume=100):
+    start = dt.date(2026, 1, 1)
+    return [
+        {"date": (start + dt.timedelta(i)).isoformat(), "close": c, "volume": volume}
+        for i, c in enumerate(closes)
+    ]
+
+
+def test_check_computes_averages_gap_and_volume():
+    b = bars([10.0] * 200 + [10, 10, 10, 10, 15])
+    b[-1]["volume"] = 50
+    h = heat.check(b, b[-1]["date"], 15.0)
+    assert (h["ma5"], h["ma10"], h["ma20"]) == (11.0, 10.5, 10.25)
+    assert h["gap5_pct"] == 36.36 and h["volume_ratio"] == 0.5 and h["rarer_pct"] == 0
+    text = " ".join(explain.heat(h))
+    assert "위로 벌어진 날은 0%" in text and "0.50배" in text and "적게" in text
+
+
+def test_check_refuses_bars_that_do_not_match_the_brief():
+    b = bars([10.0] * 30)
+    with pytest.raises(RuntimeError, match="do not reach"):
+        heat.check(b, "2027-01-01")
+    with pytest.raises(RuntimeError, match="differs"):
+        heat.check(b, b[-1]["date"], 12.0)
+    assert heat.check(b, b[-1]["date"])["rarer_pct"] is None
+
+
+def test_parse_chart_adjusts_and_drops_empty_rows():
+    res = {
+        "meta": {"gmtoffset": -18000},
+        "timestamp": [1797863400, 1797949800],
+        "indicators": {
+            "quote": [{"close": [20.0, None], "volume": [5, None]}],
+            "adjclose": [{"adjclose": [19.0, None]}],
+        },
+    }
+    rows = heat.parse_chart(json.dumps({"chart": {"result": [res]}}))
+    assert rows == [{"date": "2026-12-21", "close": 19.0, "volume": 5}]

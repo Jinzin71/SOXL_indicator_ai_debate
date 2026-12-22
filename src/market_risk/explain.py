@@ -97,3 +97,19 @@ def soxl(s: dict) -> list[str]:
             "다음 날 5% 넘게 움직였다는 뜻이야."
         )
     return out
+
+
+def heat(h: dict) -> list[str]:
+    """What the overheating check says, compared with SOXL's own past year."""
+    out = []
+    if h["rarer_pct"] is not None:
+        side = "위로" if h["gap5_pct"] >= 0 else "아래로"
+        out.append(
+            f"지난 1년 중 5일 평균에서 지금보다 더 {side} 벌어진 날은 {h['rarer_pct']}%였어."
+        )
+    v = h["volume_ratio"]
+    size = "적게" if v < 0.8 else "많이" if v > 1.2 else "비슷하게"
+    out.append(f"거래량은 앞선 5일 평균의 {v:.2f}배로, 평소보다 {size} 거래됐어.")
+    if size == "비슷하게":
+        out[-1] = f"거래량은 앞선 5일 평균의 {v:.2f}배로, 평소와 비슷해."
+    return out
