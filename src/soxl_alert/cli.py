@@ -90,6 +90,11 @@ def main(argv: list[str] | None = None) -> int:
     br.add_argument(
         "--retry", action="store_true", help="second run: end silently if already briefed"
     )
+    br.add_argument(
+        "--no-telegram",
+        action="store_true",
+        help="with --send: write log, JSON and signal file, but send no message",
+    )
     br.add_argument("--no-fetch", action="store_true", help="use data/live as it is")
     br.add_argument("--no-llm", action="store_true", help="numbers only, no Gemini call")
     br.add_argument("--log", default=None, help="live log path (default live/log.jsonl)")
@@ -312,6 +317,7 @@ def main(argv: list[str] | None = None) -> int:
                     cfg,
                     now,
                     send=args.send,
+                    deliver=not args.no_telegram,
                     retry=args.retry,
                     fetch=not args.no_fetch,
                     use_llm=not args.no_llm,

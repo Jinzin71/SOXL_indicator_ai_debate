@@ -1022,7 +1022,7 @@ def test_workflow_modes_and_the_single_backup_schedule():
             bool(gh_expr("${{ " + commit + " }}", event, mode)),
         )
         assert got == want, (event, mode, got)
-    assert "soxl-alert brief --$MODE $RETRY" in steps["Brief"]["run"]
+    assert "soxl-alert brief --$MODE $QUIET $RETRY" in steps["Brief"]["run"]
 
 
 def test_send_then_retry_then_backup_sends_once(root, cfg):
@@ -1606,3 +1606,19 @@ def test_the_difference_from_the_later_complete_row_is_logged_once(root, cfg):
     assert d["volume"] == pytest.approx(-0.1) and d["close"] == pytest.approx(0, abs=1e-6)
     assert checks[0]["source"] == "intraday_rebuild" and any("보완 값 점검 SOXL" in x for x in said)
     assert livelog.verify(root / livelog.REL) == len(livelog.entries(root / livelog.REL))
+
+
+def test_quiet_send_logs_everything_but_sends_nothing(root, cfg):
+    """--no-telegram: log, JSON and signal file as in a send run (WaveGate and the integrated
+    report read them), and no Telegram call, also from the retry run."""
+
+    def no_post(*a, **k):
+        raise AssertionError("Telegram was called")
+
+    res = run(root, cfg, send=True, deliver=False, post=no_post)
+    assert res["status"] == "BRIEFED" and res["sent"] is False
+    assert Path(res["json"]).exists() and Path(res["signal_file"]).exists()
+    e = [x for x in livelog.entries(root / livelog.REL) if x["kind"] == "brief"][-1]
+    assert e["sent"] is False and e["delivery"] == "integrated_report"
+    again = run(root, cfg, send=True, retry=True, use_llm=True, deliver=False, post=no_post)
+    assert again["status"] == "ALREADY_BRIEFED"

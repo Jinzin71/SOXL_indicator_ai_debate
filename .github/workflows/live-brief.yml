@@ -1,6 +1,6 @@
-# Daily SOXL briefing (decision record 23): T7 frozen-card alert + four-role commentary -> Telegram,
-# and the append-only live log on branch live-log. Secrets: GEMINI_API_KEY, TELEGRAM_BOT_TOKEN,
-# TELEGRAM_CHAT_ID (repository secrets only). Scheduled workflows run from the default branch.
+# Daily SOXL briefing (decision record 23): T7 frozen-card alert + four-role commentary, and the
+# append-only live log, on branch live-log. The integrated daily report reads them from there.
+# Secrets: GEMINI_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (repository secrets only). Scheduled workflows run from the default branch.
 # Timing (decision record 27, addition): an external scheduler (cron-job.org) calls the REST API's
 # workflow_dispatch with mode send / retry; the one schedule left is a backup in retry mode.
 name: live-brief
@@ -81,9 +81,13 @@ jobs:
         if: steps.pre.outputs.ready == 'true'
         env:
           MODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'dry-run') && 'dry-run' || 'send' }}
+          # The SOXL numbers go out inside the integrated daily report (docs/daily_report_runbook.md),
+          # which reads them from branch live-log. Repository variable LIVE_BRIEF_TELEGRAM=on
+          # brings the separate message back.
+          QUIET: ${{ vars.LIVE_BRIEF_TELEGRAM != 'on' && '--no-telegram' || '' }}
           RETRY: ${{ (github.event_name == 'schedule' || inputs.mode == 'retry') && '--retry' || '' }}
         run: |
-          soxl-alert brief --$MODE $RETRY --log live-state/live/log.jsonl \
+          soxl-alert brief --$MODE $QUIET $RETRY --log live-state/live/log.jsonl \
             --out live-state/live/briefs --signals live-state/signals/bear_rebound.json
 
       - name: Commit the live log (branch live-log, never main; never for a dry run)

@@ -257,6 +257,7 @@ def run(
     now_utc: dt.datetime,
     *,
     send: bool = False,
+    deliver: bool = True,
     retry: bool = False,
     fetch: bool = True,
     use_llm: bool = True,
@@ -284,7 +285,7 @@ def run(
     # A dry run goes on to the end with that day's bar and writes only its own JSON.
     if not dry and str(expected) in livelog.briefed_dates(log):
         if retry and use_llm:  # the commentary follow-up of decision record 36
-            fu = followup(log, out_dir, str(expected), env, generate, post, say)
+            fu = followup(log, out_dir, str(expected), env, generate, post, say, deliver)
             if fu is not None:
                 return fu
         return {"status": "ALREADY_BRIEFED", "date": str(expected), "sent": False}
@@ -412,7 +413,9 @@ def run(
         jpath.write_text(
             json.dumps(out, ensure_ascii=False, indent=1, default=str) + "\n", encoding="utf-8"
         )
-        sent = telegram.send(text, env=env, post=post) if send else None
+        # deliver=False: everything of a send run (log, JSON, signal file) but the message; the
+        # integrated daily report reads the JSON and sends one message for all sources
+        sent = telegram.send(text, env=env, post=post) if send and deliver else None
         # decision record 38: the signal file; never overwritten on a failure or an UNKNOWN state
         if dry:  # a dry run never touches the published file
             sig = out_dir / "bear_rebound.json"
@@ -459,6 +462,7 @@ def run(
                 "summary_similarity_mean": rep["mean"],
                 "message_chars": len(text),
                 "sent": bool(sent and sent.get("ok")),
+                "delivery": "telegram" if deliver else "integrated_report",
             }
         )
         return {
@@ -516,10 +520,22 @@ def followup_message(date: str, commentary: dict) -> str:
     return text if len(text) <= telegram.MAX_CHARS else text[: telegram.MAX_CHARS - 1] + "…"
 
 
-def followup(log, out_dir, date, env=None, generate=None, post=telegram.http_post, say=print):
+def followup(
+    log,
+    out_dir,
+    date,
+    env=None,
+    generate=None,
+    post=telegram.http_post,
+    say=print,
+    deliver=True,
+):
     """The AI 토론 follow-up of a briefed session whose commentary was unavailable (decision
     record 36): the commentary alone, from that day's recorded LLM input, sent at most once.
-    None when nothing is owed (then the caller reports ALREADY_BRIEFED)."""
+    None when nothing is owed (then the caller reports ALREADY_BRIEFED), or when messages are
+    not delivered from here (the integrated report does not use the commentary)."""
+    if not deliver:
+        return None
     brief = livelog.brief_of(log, date)
     if not brief or not brief.get("commentary_pending"):
         return None
