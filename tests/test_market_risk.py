@@ -263,3 +263,26 @@ def test_clearstreet_flip_belongs_to_the_latest_session():
     s = clearstreet.apply_flip(snap("2026-12-23", "2026-12-26"), 7300.0, 7310.0, True, "x")
     assert s["session"] == "2026-12-24"
     assert "flip" not in clearstreet.apply_flip(snap("2026-12-21"), None, 1.0, True, "x")["gamma"]
+
+
+def test_explanations_follow_the_state():
+    from market_risk import explain
+
+    assert "전 등급 축소" in explain.credit({"hy": -15, "ccc": -31})[-1]
+    assert "전 등급 확대" in explain.credit({"hy": 5, "ccc": 9})[-1]
+    assert "혼조" in explain.credit({"hy": 5, "ccc": 0})[-1]
+
+    def vix(inv, since):
+        stats = {"inversion_days": inv, "since_inversion_end": since}
+        return explain.vix(stats, "2월물")[-1]
+
+    assert "역전 상태" in vix(3, 0)
+    assert "역전 해소" in vix(0, 2)
+    assert "평소 모양" in vix(0, 0)
+
+    up = explain.gamma(7349.16, 7340.92, True)
+    assert "상향 돌파" in up[2] and "뒤집힐" in up[-1]
+    down = explain.gamma(7200, 7340.92, True)
+    assert "하향 이탈" in down[2] and len(down) == 3
+    assert "돌파" not in "".join(explain.gamma(7500, 7340.92, False))
+    assert "이탈" not in "".join(explain.gamma(7200, 7340.92, False))

@@ -11,10 +11,12 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib import font_manager  # noqa: E402
 from matplotlib.patches import FancyBboxPatch  # noqa: E402
 
+from market_risk import explain  # noqa: E402
 from market_risk import history as hist_mod  # noqa: E402
 
 W, H = 1100, 1300
-DAILY_H = 1480
+CREDIT_NOTE_H, PANEL_NOTE_H = 94, 142  # room for the 'what it means' strips
+DAILY_H = 1480 + CREDIT_NOTE_H + PANEL_NOTE_H
 NAVY = "#14263f"
 BG = "#eef2f6"
 INK = "#1d2939"
@@ -48,16 +50,18 @@ def fx(x: float) -> float:
 
 
 _CUR_H = [H]
+_SHIFT = [0]  # added to every y: rows below an inserted strip keep their own coordinates
 
 
 def fy(y: float) -> float:
-    return 1 - y / _CUR_H[0]
+    return 1 - (y + _SHIFT[0]) / _CUR_H[0]
 
 
 class Canvas:
     def __init__(self, height: int = H):
         _font()
         _CUR_H[0] = height
+        _SHIFT[0] = 0
         self.h = height
         self.fig = plt.figure(figsize=(W / 100, height / 100), dpi=100)
         self.fig.patch.set_facecolor(BG)
@@ -106,6 +110,13 @@ class Canvas:
         self.box(28, 138, 1042, 108, bg)
         self.text(50, 172, title, 25, ink, "bold")
         self.text(50, 218, sub, 17, INK)
+
+    def meaning(self, x, y, w, h, lines):
+        """Tinted strip inside a panel: what the panel's state means, in plain words."""
+        self.box(x, y, w, h, fc="#f3f6fa", r=8)
+        self.text(x + 14, y + 19, "무슨 뜻이야?", 13, BLUE, "bold")
+        for i, s in enumerate(lines):
+            self.text(x + 14, y + 43 + i * 23, s, 14, INK)
 
     def footer(self, lines, y=1238):
         for i, s in enumerate(lines):
@@ -172,7 +183,7 @@ def daily(snap: dict, narr: dict, path) -> None:
         c.text(x + 18, 373, s, 17, col, "bold")
 
     # credit spreads
-    c.box(28, 417, 1042, 310)
+    c.box(28, 417, 1042, 310 + CREDIT_NOTE_H)
     oas = snap["oas"]
     chgs = {k: round((v[-1][1] - v[0][1]) * 100) for k, v in oas.items()}
     if all(v < 0 for v in chgs.values()):
@@ -200,10 +211,12 @@ def daily(snap: dict, narr: dict, path) -> None:
         ax.set_yticklabels([f"{min(ys):.2f}", f"{max(ys):.2f}"])
         ax.grid(axis="y", color=GRID)
     c.text(48, 696, narr.get("credit_note", ""), 15, SUB)
+    c.meaning(42, 717, 1014, 86, explain.credit(chgs))
+    _SHIFT[0] = CREDIT_NOTE_H
 
     # VIX term structure
     v = snap["vix"]
-    c.box(28, 742, 513, 321)
+    c.box(28, 742, 513, 321 + PANEL_NOTE_H)
     c.text(48, 777, narr.get("vix_title") or snap["vol_stats"]["title"], 21, INK, "bold")
     c.fig.text(fx(48), fy(815), "●", fontsize=9, color=BLUE, va="center")
     c.text(64, 815, f"현물  {v[-1][1]:.2f}", 13, SUB)
@@ -233,14 +246,15 @@ def daily(snap: dict, narr: dict, path) -> None:
         14,
         SUB,
     )
+    c.meaning(42, 1062, 485, 130, explain.vix(vs, snap["vx2_short"]))
 
     g = snap.get("gamma") or {}
     if g.get("flip"):
         _gamma_panel(c, snap, g)
     else:
         _ma_panel(c, snap)
+    _SHIFT[0] = CREDIT_NOTE_H + PANEL_NOTE_H
 
-    # event scenario
     # overnight news (what moved the market), then the next-event scenario
     c.box(28, 1080, 1042, 158)
     c.text(48, 1110, "간밤 시장을 움직인 뉴스", 20, INK, "bold")
@@ -378,7 +392,7 @@ def _gap_line(c, prev, now):
 def _ma_panel(c, snap):
     """S&P 500 vs its 50-day average (used when the gamma flip estimate is unavailable)."""
     s = snap["spx_ma"]
-    c.box(556, 742, 514, 321)
+    c.box(556, 742, 514, 321 + PANEL_NOTE_H)
     above = s[-1][1] >= s[-1][2]
     c.text(576, 777, f"S&P 500, 50일선 {'위' if above else '아래'}", 21, INK, "bold")
     c.fig.text(fx(576), fy(815), "●", fontsize=9, color=BLUE, va="center")
@@ -391,6 +405,7 @@ def _ma_panel(c, snap):
     ax.grid(axis="y", color=GRID)
     _gap_line(c, s[-2][1] - s[-2][2], s[-1][1] - s[-1][2])
     c.text(576, 1043, "감마 플립 추정 실패로 50일 이동평균으로 대체", 14, SUB)
+    c.meaning(570, 1062, 486, 130, explain.moving_average(above))
 
 
 def _gamma_panel(c, snap, g):
@@ -404,11 +419,12 @@ def _gamma_panel(c, snap, g):
     spot, fl = rows[-1][1], rows[-1][2]
     prev = next(((p - f) for _, p, f in reversed(rows[:-1]) if f is not None), None)
     above = spot >= fl
-    if prev is not None and (prev < 0) != (spot - fl < 0):
+    crossed = prev is not None and (prev < 0) != (spot - fl < 0)
+    if crossed:
         word = "상향 돌파" if above else "하향 이탈"
     else:
         word = "위" if above else "아래"
-    c.box(556, 742, 514, 321)
+    c.box(556, 742, 514, 321 + PANEL_NOTE_H)
     c.text(576, 777, f"S&P 500, 감마 플립 {word}", 21, INK, "bold")
     c.fig.text(fx(576), fy(815), "●", fontsize=9, color=BLUE, va="center")
     c.text(592, 815, "S&P 500", 13, SUB)
@@ -422,3 +438,4 @@ def _gamma_panel(c, snap, g):
     _gap_line(c, prev, spot - fl)
     src = g.get("source") or "Cboe"
     c.text(576, 1043, f"감마 플립은 {src} 옵션 미결제약정 기반 추정치", 14, SUB)
+    c.meaning(570, 1062, 486, 130, explain.gamma(spot, fl, crossed))
