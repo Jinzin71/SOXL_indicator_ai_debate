@@ -236,7 +236,7 @@ def _gamma_panel(snap: dict, g: dict) -> Card:
         f"감마 플립 {fl:,.2f}",
         rows,
         _gap_text(prev, spot - fl),
-        f"감마 플립은 {g.get('source') or 'Cboe'} 옵션 미결제약정 기반 추정치",
+        "감마 플립은 옵션 미결제약정 기반 추정치",
         explain.gamma(spot, fl, crossed),
     )
 
@@ -252,12 +252,6 @@ def daily(snap: dict, narr: dict, out_dir, scenario: bool = True) -> list[str]:
     g = snap.get("gamma") or {}
     news = [Text("간밤 시장을 움직인 뉴스", 40, INK, "bold")]
     news += [Text("•  " + narr[k], 32) for k in ("news_1", "news_2", "news_3") if narr.get(k)]
-    sources = (
-        "자료  FRED (지수·유가·금리, ICE BofA OAS) · Cboe VIX/VX · "
-        + ("미국 재무부 · " if snap["quotes"]["ust10"].get("source") else "")
-        + (f"{g.get('source') or 'Cboe'} 옵션 · " if g.get("flip") else "")
-        + narr.get("news_sources", "")
-    )
     blocks = [
         banner(lv, f"시장 위험  {lv}", [Text(narr["headline"], 36, INK, "bold"),
                                      Text(narr["subline"], 32)]),
@@ -276,7 +270,7 @@ def daily(snap: dict, narr: dict, out_dir, scenario: bool = True) -> list[str]:
         )
         if scenario
         else None,
-        Card([Text(DIRECTION_KEY, 26, SUB), Text(sources, 26, SUB)], bg=None, pad=8),
+        Card([Text(DIRECTION_KEY, 26, SUB)], bg=None, pad=8),
     ]  # fmt: skip
     return layout.render(
         out_dir,
@@ -290,7 +284,6 @@ def daily(snap: dict, narr: dict, out_dir, scenario: bool = True) -> list[str]:
 
 HISTORY_NOTES = (
     "회색 칸은 보류(자료 부족). 날짜 수는 주말을 포함한 보고일 기준이야.",
-    "11/24~12/19 판정은 이전 리포트 이미지에서 옮겨 적었어.",
     "'완화'는 위험이 줄었다는 뜻이고, 안전을 보장하지 않아.",
 )
 

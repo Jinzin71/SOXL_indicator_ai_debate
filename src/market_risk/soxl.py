@@ -92,7 +92,7 @@ def signals(level: str, s: dict | None) -> list[dict]:
     ]
     if not s:
         return out + [
-            {"name": n, "value": "자료 없음", "detail": "SOXL 브리핑 누락", "tone": "none"}
+            {"name": n, "value": "자료 없음", "detail": "SOXL 자료 누락", "tone": "none"}
             for n in ("다음 날 ±5% 이상", "하락장 경고", "SOXL 20일선")
         ]
     recent = s["next_day"]["recent"]
