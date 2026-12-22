@@ -52,9 +52,14 @@ Get the SPX level (`get_market_data_snapshot`, last or previous close). List SPX
 once per expiry: all in the next 30 days plus the monthly ones up to 90 days. Large responses are
 saved by the session as files; save inline ones to `/tmp/cs/<expiry>.json`. Then:
 
-`market_risk gamma-clearstreet --files <globs> --snapshot /tmp/mr/snapshot.json --spot <SPX>`
+`market_risk gamma-clearstreet --files <globs> --snapshot /tmp/mr/snapshot.json --spot <SPX> --history /tmp/state/market_risk/history.json`
 
-If the connector is unavailable or no flip is found, go on: the card uses the 50-day line.
+The connector's open interest turns to 0 some time in the Korean morning (seen on 2026-12-22: fine at
+07:23 KST, 0 at 15:27 KST), and then no flip can be computed. A silent scheduled run at 07:23 KST
+("gamma capture") therefore runs steps 1-3 with `--record` and pushes the flip to `report-state`;
+`"from_history": true` means that value was used, which is normal.
+
+If neither gives a flip, go on: the card uses the 50-day line.
 
 ## 4. SOXL briefing, AgentNews, macro
 
