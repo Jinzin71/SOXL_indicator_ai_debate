@@ -72,7 +72,8 @@ advice, no price target, no probability of your own. Keep uncertainty as the sou
   Both are on the phone-sized cover: longer text is refused.
 - overall_1..3: how the pieces fit (about 60 characters each): 1 what agrees, 2 what conflicts
   and which to weigh more, 3 what it means for SOXL / semiconductors.
-- soxl_note: one line on the SOXL numbers in plain words (60).
+- soxl_note: one line on the SOXL numbers in plain words (60). No distance from moving
+  averages (5, 20, 60 or 200 days): the overheating page draws those.
 - agent_1, agent_2, agent_3 (optional): what AgentNews adds that the other inputs do not (60).
 - issue_1, issue_2, issue_3 (optional): open questions of the ECC research report and where they
   stand NOW (60). Name the question, then the newest fact with its date. Only what is still open;

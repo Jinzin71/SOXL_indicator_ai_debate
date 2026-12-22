@@ -156,6 +156,20 @@ def test_card_renders_with_and_without_sources(tmp_path, with_soxl):
     assert "변동 경보" not in text
 
 
+def test_overheating_page_comes_first_after_the_cover(tmp_path):
+    snap = snapshot(soxl.compact(brief()) | {"closes": [], "stale": False})
+    snap["soxl"]["heat"] = {
+        "ma5": 40.14, "ma20": 37.77, "gap5_pct": 10.21, "gap20_pct": 17.14,
+        "rarer_pct": 15, "volume_ratio": 0.67,
+    }  # fmt: skip
+    snap["soxl"]["soxx"] = {"close": 147.52, "ma200": 162.61, "gap_pct": -9.28}
+    cover, details = integrated.draw(snap, NARR, tmp_path)
+    assert cover == ["integrated.png"] and details[0] == "heat.png"
+    assert integrated._summary(snap["soxl"]["heat"], snap["soxl"]["soxx"]) == (
+        "짧게는 많이 올랐어. 긴 흐름(SOXX 200일)으로는 평균 아래야."
+    )
+
+
 def test_cover_refuses_a_sentence_that_is_too_long(tmp_path):
     with pytest.raises(integrated.TextTooWide, match="room for about"):
         integrated.draw(snapshot(None), NARR | {"overall_title": "가" * 90}, tmp_path)

@@ -19,6 +19,7 @@ from market_risk.layout import (
     Card,
     Chart,
     Gap,
+    Gauge,
     Row,
     Text,
     TextTooWide,
@@ -57,12 +58,7 @@ def _tile(name: str, value: str, detail: str, color: str, badge: str | None = No
 
 
 def _signal_tile(x: dict, badge: str | None) -> Card:
-    value, color = x["value"], TONE[x["tone"]]
-    if x["name"] == "SOXL 20일선":  # a price direction, so it follows the up / down colours
-        for word, arrow, c in (("상승", "▲", UP), ("하락", "▼", DOWN)):
-            if value.startswith(word):
-                value, color = f"{arrow} {value}", c
-    return _tile(x["name"], value, x["detail"], color, badge)
+    return _tile(x["name"], x["value"], x["detail"], TONE[x["tone"]], badge)
 
 
 def _close_tile(s: dict | None, badge: str | None) -> Card:
@@ -70,7 +66,27 @@ def _close_tile(s: dict | None, badge: str | None) -> Card:
     if not t:
         return _tile("SOXL 종가", "자료 없음", "SOXL 브리핑 누락", SUB)
     move, col = _move(t["change_pct_1d"], ".2f", "%")
-    return _tile(f"SOXL {_md(s['as_of'])} 종가", f"${t['close']:,.2f}", move, col, badge)
+    body = [
+        Text(f"SOXL {_md(s['as_of'])} 종가", 30, SUB, "bold"),
+        Text(f"${t['close']:,.2f}   {move}", 60, col, "bold"),
+        Badge(badge) if badge else None,
+    ]
+    return Card(body)
+
+
+def _heat_tile(s: dict | None, badge: str | None) -> Card:
+    """The overheating check in one look: how far SOXL stands from its 5-day average."""
+    h = (s or {}).get("heat")
+    if not h:
+        return _tile("SOXL 과열 점검", "자료 없음", "가격 자료를 받지 못했어.", SUB, badge)
+    tag = heat.sharp(h)
+    value = f"{tag} 상태" if tag else "급등·급락 아님"
+    color = INK if not tag else UP if h["gap5_pct"] >= 0 else DOWN
+    word = "높아" if h["gap5_pct"] >= 0 else "낮아"
+    detail = f"5일 평균보다 {abs(h['gap5_pct']):.0f}% {word}."
+    if h["rarer_pct"] is not None:
+        detail += f" 지난 1년 중 이보다 더 벌어진 날은 {h['rarer_pct']}%였어."
+    return _tile("SOXL 과열 점검", value, detail, color, badge)
 
 
 def _watch(narr: dict) -> Card | None:
@@ -102,8 +118,9 @@ def _cover(snap: dict, narr: dict, out_dir) -> list[str]:
                 Text(narr["overall_sub"], 34, max_lines=3),
             ],
         ),
-        Row([_close_tile(s, badge), _signal_tile(sig[1], badge)]),
-        Row([_signal_tile(sig[2], badge), _signal_tile(sig[3], badge)]),
+        _close_tile(s, badge),
+        _heat_tile(s, badge),
+        Row([_signal_tile(sig[1], badge), _signal_tile(sig[2], badge)]),
         Card([Text(warn, 30, LEVEL["주의"][0], "bold")], bg=LEVEL["주의"][1]) if warn else None,
         _watch(narr),
         Card(
@@ -125,26 +142,45 @@ def _cover(snap: dict, narr: dict, out_dir) -> list[str]:
     return names
 
 
-def _gap_row(name: str, gap: float, tag: str | None = None) -> Row:
+def _gauge(name: str, gap: float, tag: str | None = None) -> list:
     word, color = ("높음", UP) if gap >= 0 else ("낮음", DOWN)
-    value = f"{abs(gap):.0f}% {word}" + (f" ({tag})" if tag else "")
-    return Row([Text(name, 30, SUB), Text(value, 30, color, "bold", ha="right")])
+    value = f"{abs(gap):.0f}% {word}" + (f"  ·  {tag}" if tag else "")
+    return [Text(name, 30, SUB, "bold"), Text(value, 44, color, "bold"), Gauge(gap), Gap(18)]
 
 
-def _heat_block(s: dict) -> list:
+def _summary(h: dict | None, x: dict | None) -> str:
+    parts = []
+    if h:
+        tag = heat.sharp(h)
+        move = {"단기 급등": "많이 올랐어", "단기 급락": "많이 내렸어"}.get(tag)
+        parts.append(f"짧게는 {move}." if move else "짧게는 평소 범위에 가까워.")
+    if x:
+        side = "위야" if x["gap_pct"] >= 0 else "아래야"
+        parts.append(f"긴 흐름(SOXX 200일)으로는 평균 {side}.")
+    return " ".join(parts)
+
+
+def _heat_page(snap: dict, out_dir) -> list[str]:
+    s = snap.get("soxl") or {}
     h, x = s.get("heat"), s.get("soxx")
     if not h and not x:
         return []
-    out = [Gap(14), Text("과열 점검", 34, INK, "bold")]
+    bars = [Text("가운데 선이 평균이야. 오른쪽은 평균보다 위, 왼쪽은 아래야.", 30, SUB), Gap(18)]
     if h:
-        out.append(_gap_row("SOXL 5일 평균보다", h["gap5_pct"], heat.sharp(h)))
-        out.append(_gap_row("SOXL 20일 평균보다", h["gap20_pct"]))
+        bars += _gauge("SOXL · 최근 5일 평균", h["gap5_pct"], heat.sharp(h))
+        bars += _gauge("SOXL · 최근 20일 평균", h["gap20_pct"])
     if x:
-        out.append(_gap_row("SOXX 200일 평균보다", x["gap_pct"]))
-        out.append(
-            Text(f"SOXX는 반도체 지수를 1배로 따라가는 ETF야. 종가 ${x['close']:,.2f}", 26, SUB)
-        )
-    return out + ([Text(line, 30) for line in explain.heat(h)] if h else [])
+        bars += _gauge("SOXX(1배 반도체) · 200일 평균", x["gap_pct"])
+    lines = [Text("한 줄로", 40, INK, "bold"), Text(_summary(h, x), 36, INK, "bold")]
+    lines += [Text(line, 30) for line in explain.heat(h)] if h else []
+    stale = "  (최신 마감보다 늦은 자료)" if s.get("stale") else ""
+    return layout.render(
+        out_dir,
+        "heat",
+        "과열 점검",
+        f"평균보다 얼마나 떨어져 있나 · {_md(s['as_of'])} 종가{stale}",
+        [Card(bars), Card(lines, gap=10)],
+    )
 
 
 def _soxl_card(s: dict | None, note: str) -> Card:
@@ -178,10 +214,11 @@ def _soxl_card(s: dict | None, note: str) -> Card:
     n = s["next_day"]
     if n["recent"] is not None:
         facts.append(("±5% 넘긴 날", f"상승 {n['recent_up']}% · 하락 {n['recent_down']}%"))
+    if s["ma20"].get("direction"):
+        facts.append(("20일선 방향", s["ma20"]["direction"]))
     if s["swing"]["count"] is not None:
         facts.append(("스윙 조건", f"{s['swing']['count']} / 3 충족"))
     body += [Row([Text(k, 30, SUB), Text(v, 30, INK, "bold", ha="right")]) for k, v in facts]
-    body += _heat_block(s)
     body += [
         Gap(6),
         Text(note, 32),
@@ -265,7 +302,7 @@ def _details(snap: dict, narr: dict, out_dir) -> list[str]:
 
 def draw(snap: dict, narr: dict, out_dir) -> tuple[list[str], list[str]]:
     """File names of the cover and of the explanation pages."""
-    return _cover(snap, narr, out_dir), _details(snap, narr, out_dir)
+    return _cover(snap, narr, out_dir), _heat_page(snap, out_dir) + _details(snap, narr, out_dir)
 
 
 def caption(snap: dict, narr: dict) -> str:

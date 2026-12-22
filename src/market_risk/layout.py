@@ -138,6 +138,27 @@ class Chart:
         self.plot(ax)
 
 
+class Gauge:
+    """A bar from a centre line (the average): right and red above it, left and blue below."""
+
+    LIMIT = 30  # percent at which the bar is full
+
+    def __init__(self, pct: float):
+        self.pct = pct
+
+    def height(self, w):
+        return 40
+
+    def draw(self, page, x, y, w, h):
+        page.box(x, y + 4, w, 30, "#eef2f6", 12)
+        half = w / 2
+        bar = min(abs(self.pct) / self.LIMIT, 1) * half
+        if bar >= 1:
+            left = x + half if self.pct >= 0 else x + half - bar
+            page.box(left, y + 4, bar, 30, UP if self.pct >= 0 else DOWN, min(8, bar / 2))
+        page.box(x + half - 3, y, 6, 38, INK, 2)
+
+
 class Row:
     """Side-by-side columns of equal width; cards in a row share the tallest height."""
 
