@@ -22,7 +22,7 @@ SOXL 일봉 OHLCV와 보조지표로 큰 변동 가능성을 조기에 탐지하
 
 ## 매일 받는 통합 시장 리포트
 
-매일 텔레그램으로 오는 리포트는 하나다. 미국 시장 위험 점검, SOXL 브리핑, AgentNews를 함께 해석해 이미지 3장을 한 묶음으로 보낸다.
+매일 텔레그램으로 오는 리포트는 하나다. 미국 시장 위험 점검, SOXL 브리핑, ECC의 SOXL 조사 보고서, AgentNews를 함께 해석해 이미지 3장을 한 묶음으로 보낸다.
 
 - 실행 절차: [`docs/daily_report_runbook.md`](docs/daily_report_runbook.md) (Claude 예약 실행이 이 문서를 따른다)
 - 코드: `src/market_risk/`. SOXL 수치는 `live-brief` 워크플로가 계산해 `live-log` 브랜치에 남긴 것을 읽는다.

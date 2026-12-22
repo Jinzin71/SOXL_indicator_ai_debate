@@ -1,4 +1,4 @@
-"""The first image of the daily message: every source read together (market risk, SOXL, AgentNews).
+"""The first image of the daily message: every source read together (risk, SOXL, ECC, AgentNews).
 
 Numbers and signal states are drawn from the snapshot by rule; the sentences are Claude's
 (narrative.json). Text that does not fit its panel is an error, never clipped silently.
@@ -29,7 +29,8 @@ from market_risk.render import (
 )
 
 SOXL_NOTE_H = 122  # room for the 'what it means' strip
-HEIGHT = 1650 + SOXL_NOTE_H
+ISSUES_H = 193  # the research panel between SOXL and AgentNews
+HEIGHT = 1650 + SOXL_NOTE_H + ISSUES_H
 TONE = {  # text, background
     "ok": LEVEL["완화"][:2],
     "watch": LEVEL["주의"][:2],
@@ -150,6 +151,19 @@ def draw(snap: dict, narr: dict, path) -> None:
 
     _SHIFT[0] = SOXL_NOTE_H  # the rows below keep their own coordinates
     c.box(28, 1027, 1042, 176)
+    c.text(48, 1062, "SOXL 조사에서 이어 보는 쟁점", 21, INK, "bold")
+    rs = snap.get("ecc") or {"error": "missing"}
+    if rs.get("error"):
+        c.text(48, 1106, "오늘은 ECC 조사 보고서를 받지 못했어.", 15, SUB)
+    else:
+        asof = f"ECC 보고서 {_md(rs['date'])}판" + ("  (오래된 자료)" if rs["old"] else "")
+        c.text(1045, 1063, asof, 13, RED if rs["old"] else SUB, ha="right")
+        for i in (1, 2, 3):
+            if narr.get(f"issue_{i}"):
+                _fit(c, 48, 1072 + i * 34, "•  " + narr[f"issue_{i}"], 17, WIDTH_FULL)
+
+    _SHIFT[0] = SOXL_NOTE_H + ISSUES_H
+    c.box(28, 1027, 1042, 176)
     c.text(48, 1062, "AgentNews가 더 알려 준 것", 21, INK, "bold")
     an = snap["agentnews"]
     if an.get("error"):
@@ -179,8 +193,8 @@ def draw(snap: dict, narr: dict, path) -> None:
 
     c.footer(
         [
-            "자료  SOXL 브리핑(Yahoo Finance) · AgentNews · FRED · 미국 재무부 · Cboe"
-            "   /   매매 지시가 아니야"
+            "자료  SOXL 브리핑(Yahoo Finance) · ECC 조사 보고서 · AgentNews · FRED · 미국 재무부 "
+            "· Cboe   /   매매 지시가 아니야"
         ],
         y=1615,
     )
