@@ -159,6 +159,16 @@ def _soxl_card(s: dict | None, note: str) -> Card:
     if s["swing"]["count"] is not None:
         facts.append(("스윙 조건", f"{s['swing']['count']} / 3 충족"))
     body += [Row([Text(k, 30, SUB), Text(v, 30, INK, "bold", ha="right")]) for k, v in facts]
+    h = s.get("heat")
+    if h:
+        move, col = _move(h["gap5_pct"], ".1f", "%")
+        body += [
+            Gap(14),
+            Text("과열 점검", 34, INK, "bold"),
+            Row([Text("5일 평균과 거리", 30, SUB), Text(move, 30, col, "bold", ha="right")]),
+            Text(f"5·10·20일 평균  {h['ma5']:.2f} · {h['ma10']:.2f} · {h['ma20']:.2f}", 30, SUB),
+            *[Text(x, 30) for x in explain.heat(h)],
+        ]
     body += [
         Gap(6),
         Text(note, 32),

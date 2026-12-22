@@ -88,7 +88,25 @@ def _json(p) -> dict:
     return json.loads(Path(p).read_text(encoding="utf-8"))
 
 
-def add_inputs(snap: dict, live_ref: str, agentnews_out: Path, now=None, ecc_dir=None) -> None:
+def add_heat(snap: dict, bars_file: str | None = None) -> None:
+    """Overheating numbers for the briefing's session, from Yahoo or a saved bar list."""
+    from market_risk import heat
+
+    s = snap.get("soxl")
+    snap["soxl_heat_error"] = None
+    if not s:
+        return
+    try:
+        bars = _json(bars_file) if bars_file else heat.download()
+        close = (s.get("technical") or {}).get("close")
+        s["heat"] = heat.check(bars, s["as_of"], close)
+    except Exception as e:  # noqa: BLE001 (the card leaves the block out)
+        snap["soxl_heat_error"] = f"{type(e).__name__}: {str(e)[:200]}"
+
+
+def add_inputs(
+    snap: dict, live_ref: str, agentnews_out: Path, now=None, ecc_dir=None, soxl_bars=None
+) -> None:
     """The other sources of the integrated card. A missing one is recorded, never fatal."""
     from market_risk import agentnews, ecc, macro, soxl
 
@@ -99,6 +117,7 @@ def add_inputs(snap: dict, live_ref: str, agentnews_out: Path, now=None, ecc_dir
         snap["soxl"] = soxl.load(live_ref, snap["session"])
     except Exception as e:  # noqa: BLE001 (the card says the briefing is missing)
         snap["soxl_error"] = f"{type(e).__name__}: {str(e)[:200]}"
+    add_heat(snap, soxl_bars)
     ed = agentnews.edition(report, now)
     if "text" in ed:
         agentnews_out.parent.mkdir(parents=True, exist_ok=True)
@@ -136,6 +155,9 @@ def main(argv=None) -> int:
     i.add_argument("--live-ref", default="origin/live-log")
     i.add_argument("--agentnews-out", required=True, help="where the AgentNews text is written")
     i.add_argument("--ecc", help="checkout of Jinzin71/ECC; its report goes next to AgentNews")
+    i.add_argument(
+        "--soxl-bars", help='JSON list of {"date","close","volume"} if Yahoo is unreachable'
+    )
     r = sub.add_parser("render")
     r.add_argument("--snapshot", required=True)
     r.add_argument("--narrative", required=True)
@@ -175,12 +197,16 @@ def main(argv=None) -> int:
         print(NARRATIVE_GUIDE)
     elif a.cmd == "inputs":
         snap = _json(a.snapshot)
-        add_inputs(snap, a.live_ref, Path(a.agentnews_out), ecc_dir=a.ecc)
+        add_inputs(snap, a.live_ref, Path(a.agentnews_out), ecc_dir=a.ecc, soxl_bars=a.soxl_bars)
         Path(a.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1), "utf-8")
         s = snap["soxl"] or {}
         print(s.get("message") or f"SOXL briefing missing: {snap['soxl_error']}")
         if s.get("stale"):
             print(f"\nSTALE: SOXL briefing is for {s['as_of']}, session is {snap['session']}")
+        if snap.get("soxl_heat_error"):
+            print(f"\nOVERHEATING CHECK MISSING: {snap['soxl_heat_error']}")
+        elif s.get("heat"):
+            print(f"\nOverheating check: {json.dumps(s['heat'])}")
         print(json.dumps({k: snap[k] for k in ("agentnews", "ecc", "macro")}, indent=1))
         print(INTEGRATED_GUIDE)
     elif a.cmd == "render":
