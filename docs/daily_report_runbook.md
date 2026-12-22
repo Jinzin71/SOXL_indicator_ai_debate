@@ -100,6 +100,8 @@ Numbers come only from the snapshot, the SOXL briefing, AgentNews or articles yo
 `issue_1..3` carry the ECC questions with their newest fact and its date.
 
 - The integrated card interprets; the risk card reports. Do not repeat a sentence on both.
+- The published images and caption name no sources (the user's choice): no media, agency,
+  website, report or data provider in any sentence. Keep the dates.
 - When sources disagree, say so in `overall_2` and say which is newer or more direct.
 - Judgment indicators from an older session: give the date in `subline`.
 - `level` only with a concrete reason the rule-based level is wrong (e.g. broken data → "보류").

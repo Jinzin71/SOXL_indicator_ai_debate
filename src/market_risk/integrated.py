@@ -64,7 +64,7 @@ def _signal_tile(x: dict, badge: str | None) -> Card:
 def _close_tile(s: dict | None, badge: str | None) -> Card:
     t = (s or {}).get("technical")
     if not t:
-        return _tile("SOXL 종가", "자료 없음", "SOXL 브리핑 누락", SUB)
+        return _tile("SOXL 종가", "자료 없음", "SOXL 자료 누락", SUB)
     move, col = _move(t["change_pct_1d"], ".2f", "%")
     body = [
         Text(f"SOXL {_md(s['as_of'])} 종가", 30, SUB, "bold"),
@@ -186,7 +186,7 @@ def _heat_page(snap: dict, out_dir) -> list[str]:
 def _soxl_card(s: dict | None, note: str) -> Card:
     head = [Text("SOXL 지표", 40, INK, "bold")]
     if not s:
-        return Card(head + [Text("오늘은 SOXL 브리핑 자료를 받지 못했어.", 30, SUB),
+        return Card(head + [Text("오늘은 SOXL 자료를 받지 못했어.", 30, SUB),
                             Text(note, 32)])  # fmt: skip
     t, rows = s["technical"], s["closes"]
     stale = "  (최신 마감보다 늦은 자료)" if s["stale"] else ""
@@ -260,22 +260,22 @@ def _details(snap: dict, narr: dict, out_dir) -> list[str]:
     rs = snap.get("ecc") or {"error": "missing"}
     if rs.get("error"):
         issues = _bullets(
-            "SOXL 조사에서 이어 보는 쟁점", "", ["오늘은 ECC 조사 보고서를 받지 못했어."]
+            "SOXL 조사에서 이어 보는 쟁점", "", ["오늘은 지난 조사 자료를 받지 못했어."]
         )
     else:
         issues = _bullets(
             "SOXL 조사에서 이어 보는 쟁점",
-            f"ECC 보고서 {_md(rs['date'])}판" + ("  (오래된 자료)" if rs["old"] else ""),
+            f"{_md(rs['date'])} 조사 기준" + ("  (오래된 자료)" if rs["old"] else ""),
             [narr[f"issue_{i}"] for i in (1, 2, 3) if narr.get(f"issue_{i}")],
             rs["old"],
         )
     an = snap["agentnews"]
     if an.get("error"):
-        agent = _bullets("AgentNews가 더 알려 준 것", "", [an["error"]])
+        agent = _bullets("더 알아둘 것", "", ["오늘은 추가 뉴스를 받지 못했어."])
     else:
         agent = _bullets(
-            "AgentNews가 더 알려 준 것",
-            "00:00 UTC 판",
+            "더 알아둘 것",
+            "",
             [narr[f"agent_{i}"] for i in (1, 2, 3) if narr.get(f"agent_{i}")],
         )
     blocks = [
@@ -284,12 +284,6 @@ def _details(snap: dict, narr: dict, out_dir) -> list[str]:
         _soxl_card(s, narr["soxl_note"]),
         issues,
         agent,
-        Card(
-            [Text("자료  SOXL 브리핑(Yahoo Finance) · ECC 조사 보고서 · AgentNews · FRED · "
-                  "미국 재무부 · Cboe", 26, SUB)],
-            bg=None,
-            pad=8,
-        ),
     ]  # fmt: skip
     return layout.render(
         out_dir,
@@ -323,6 +317,4 @@ def caption(snap: dict, narr: dict) -> str:
         if soxl.model_warning(s):
             lines.append(soxl.model_warning(s))
     lines += ["", f"확인할 것: {narr['watch_1']}"]
-    if snap["agentnews"].get("url"):
-        lines += ["", f"AgentNews 원문: {snap['agentnews']['url']}"]
     return "\n".join(lines)
