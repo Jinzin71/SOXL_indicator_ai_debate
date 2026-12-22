@@ -88,24 +88,37 @@ def _json(p) -> dict:
     return json.loads(Path(p).read_text(encoding="utf-8"))
 
 
-def add_heat(snap: dict, bars_file: str | None = None) -> None:
-    """Overheating numbers for the briefing's session, from Yahoo or a saved bar list."""
+def add_heat(snap: dict, bars_file: str | None = None, soxx_file: str | None = None) -> None:
+    """Overheating numbers for the briefing's session, from Yahoo or saved bar lists."""
     from market_risk import heat
 
     s = snap.get("soxl")
     snap["soxl_heat_error"] = None
     if not s:
         return
+    errors = []
     try:
-        bars = _json(bars_file) if bars_file else heat.download()
+        bars = _json(bars_file) if bars_file else heat.download("SOXL")
         close = (s.get("technical") or {}).get("close")
         s["heat"] = heat.check(bars, s["as_of"], close)
-    except Exception as e:  # noqa: BLE001 (the card leaves the block out)
-        snap["soxl_heat_error"] = f"{type(e).__name__}: {str(e)[:200]}"
+    except Exception as e:  # noqa: BLE001 (the card leaves the part out)
+        errors.append(f"{type(e).__name__}: {str(e)[:200]}")
+    try:
+        bars = _json(soxx_file) if soxx_file else heat.download("SOXX")
+        s["soxx"] = heat.long_trend(bars, s["as_of"])
+    except Exception as e:  # noqa: BLE001
+        errors.append(f"{type(e).__name__}: {str(e)[:200]}")
+    snap["soxl_heat_error"] = "; ".join(errors) or None
 
 
 def add_inputs(
-    snap: dict, live_ref: str, agentnews_out: Path, now=None, ecc_dir=None, soxl_bars=None
+    snap: dict,
+    live_ref: str,
+    agentnews_out: Path,
+    now=None,
+    ecc_dir=None,
+    soxl_bars=None,
+    soxx_bars=None,
 ) -> None:
     """The other sources of the integrated card. A missing one is recorded, never fatal."""
     from market_risk import agentnews, ecc, macro, soxl
@@ -117,7 +130,7 @@ def add_inputs(
         snap["soxl"] = soxl.load(live_ref, snap["session"])
     except Exception as e:  # noqa: BLE001 (the card says the briefing is missing)
         snap["soxl_error"] = f"{type(e).__name__}: {str(e)[:200]}"
-    add_heat(snap, soxl_bars)
+    add_heat(snap, soxl_bars, soxx_bars)
     ed = agentnews.edition(report, now)
     if "text" in ed:
         agentnews_out.parent.mkdir(parents=True, exist_ok=True)
@@ -158,6 +171,7 @@ def main(argv=None) -> int:
     i.add_argument(
         "--soxl-bars", help='JSON list of {"date","close","volume"} if Yahoo is unreachable'
     )
+    i.add_argument("--soxx-bars", help="the same list for SOXX")
     r = sub.add_parser("render")
     r.add_argument("--snapshot", required=True)
     r.add_argument("--narrative", required=True)
@@ -205,8 +219,9 @@ def main(argv=None) -> int:
             print(f"\nSTALE: SOXL briefing is for {s['as_of']}, session is {snap['session']}")
         if snap.get("soxl_heat_error"):
             print(f"\nOVERHEATING CHECK MISSING: {snap['soxl_heat_error']}")
-        elif s.get("heat"):
-            print(f"\nOverheating check: {json.dumps(s['heat'])}")
+        if s.get("heat") or s.get("soxx"):
+            found = {k: s[k] for k in ("heat", "soxx") if k in s}
+            print(f"\nOverheating check: {json.dumps(found)}")
         print(json.dumps({k: snap[k] for k in ("agentnews", "ecc", "macro")}, indent=1))
         print(INTEGRATED_GUIDE)
     elif a.cmd == "render":

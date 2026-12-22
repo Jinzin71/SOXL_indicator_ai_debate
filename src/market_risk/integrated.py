@@ -6,7 +6,7 @@ Numbers and signal states are drawn from the snapshot by rule; the sentences are
 
 from __future__ import annotations
 
-from market_risk import explain, layout, macro, soxl
+from market_risk import explain, heat, layout, macro, soxl
 from market_risk.layout import (
     ACCENT,
     DOWN,
@@ -125,6 +125,28 @@ def _cover(snap: dict, narr: dict, out_dir) -> list[str]:
     return names
 
 
+def _gap_row(name: str, gap: float, tag: str | None = None) -> Row:
+    word, color = ("높음", UP) if gap >= 0 else ("낮음", DOWN)
+    value = f"{abs(gap):.0f}% {word}" + (f" ({tag})" if tag else "")
+    return Row([Text(name, 30, SUB), Text(value, 30, color, "bold", ha="right")])
+
+
+def _heat_block(s: dict) -> list:
+    h, x = s.get("heat"), s.get("soxx")
+    if not h and not x:
+        return []
+    out = [Gap(14), Text("과열 점검", 34, INK, "bold")]
+    if h:
+        out.append(_gap_row("SOXL 5일 평균보다", h["gap5_pct"], heat.sharp(h)))
+        out.append(_gap_row("SOXL 20일 평균보다", h["gap20_pct"]))
+    if x:
+        out.append(_gap_row("SOXX 200일 평균보다", x["gap_pct"]))
+        out.append(
+            Text(f"SOXX는 반도체 지수를 1배로 따라가는 ETF야. 종가 ${x['close']:,.2f}", 26, SUB)
+        )
+    return out + ([Text(line, 30) for line in explain.heat(h)] if h else [])
+
+
 def _soxl_card(s: dict | None, note: str) -> Card:
     head = [Text("SOXL 지표", 40, INK, "bold")]
     if not s:
@@ -159,16 +181,7 @@ def _soxl_card(s: dict | None, note: str) -> Card:
     if s["swing"]["count"] is not None:
         facts.append(("스윙 조건", f"{s['swing']['count']} / 3 충족"))
     body += [Row([Text(k, 30, SUB), Text(v, 30, INK, "bold", ha="right")]) for k, v in facts]
-    h = s.get("heat")
-    if h:
-        move, col = _move(h["gap5_pct"], ".1f", "%")
-        body += [
-            Gap(14),
-            Text("과열 점검", 34, INK, "bold"),
-            Row([Text("5일 평균과 거리", 30, SUB), Text(move, 30, col, "bold", ha="right")]),
-            Text(f"5·10·20일 평균  {h['ma5']:.2f} · {h['ma10']:.2f} · {h['ma20']:.2f}", 30, SUB),
-            *[Text(x, 30) for x in explain.heat(h)],
-        ]
+    body += _heat_block(s)
     body += [
         Gap(6),
         Text(note, 32),

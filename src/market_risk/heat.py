@@ -1,4 +1,5 @@
-"""SOXL overheating check: distance from the short averages and how heavy the volume was.
+"""SOXL overheating check: distance from the 5- and 20-day averages, how heavy the volume was,
+and where SOXX (the unleveraged sector ETF) stands against its own 200-day average.
 
 Computed here from daily bars (the SOXL briefing logs no volume). There is no "overheated"
 threshold: today's distance from the 5-day average is compared with its own past year.
@@ -11,8 +12,10 @@ import json
 
 from market_risk import fetch
 
-URL = "https://{host}.finance.yahoo.com/v8/finance/chart/SOXL?range=2y&interval=1d"
+URL = "https://{host}.finance.yahoo.com/v8/finance/chart/{symbol}?range=2y&interval=1d"
 YEAR = 252
+LONG = 200
+SHARP_PCT = 20  # a gap this rare over the past year is called a sharp move
 VOLUME_DAYS = 5
 
 
@@ -33,14 +36,14 @@ def parse_chart(payload: bytes | str) -> list[dict]:
     ]
 
 
-def download(get=fetch.http_get) -> list[dict]:
+def download(symbol: str = "SOXL", get=fetch.http_get) -> list[dict]:
     errors = []
     for host in ("query1", "query2"):
         try:
-            return parse_chart(get(URL.format(host=host)))
+            return parse_chart(get(URL.format(host=host, symbol=symbol)))
         except Exception as exc:  # noqa: BLE001 - the other host is tried, then reported
             errors.append(f"{host}: {type(exc).__name__}: {exc}")
-    raise RuntimeError("SOXL daily bars unavailable: " + "; ".join(errors))
+    raise RuntimeError(f"{symbol} daily bars unavailable: " + "; ".join(errors))
 
 
 def check(bars: list[dict], as_of: str, brief_close: float | None = None) -> dict:
@@ -62,9 +65,9 @@ def check(bars: list[dict], as_of: str, brief_close: float | None = None) -> dic
     before = [float(b["volume"]) for b in rows[-VOLUME_DAYS - 1 : -1]]
     return {
         "ma5": round(mean(5, len(closes)), 2),
-        "ma10": round(mean(10, len(closes)), 2),
         "ma20": round(mean(20, len(closes)), 2),
         "gap5_pct": round(gaps[-1] * 100, 2),
+        "gap20_pct": round((closes[-1] / mean(20, len(closes)) - 1) * 100, 2),
         # share of the past year's sessions that stood even further above (or below)
         "rarer_pct": round(
             100 * sum((g > gaps[-1]) if gaps[-1] >= 0 else (g < gaps[-1]) for g in past) / len(past)
@@ -73,3 +76,26 @@ def check(bars: list[dict], as_of: str, brief_close: float | None = None) -> dic
         else None,
         "volume_ratio": round(float(rows[-1]["volume"]) / (sum(before) / len(before)), 2),
     }
+
+
+def long_trend(bars: list[dict], as_of: str) -> dict:
+    """SOXX close against its 200-day average on the session ``as_of``."""
+    rows = sorted((b for b in bars if b["date"] <= as_of), key=lambda b: b["date"])
+    if not rows or rows[-1]["date"] != as_of:
+        raise RuntimeError(f"SOXX daily bars do not reach {as_of}")
+    if len(rows) < LONG:
+        raise RuntimeError(f"fewer than {LONG} SOXX daily bars")
+    close = float(rows[-1]["close"])
+    ma = sum(float(b["close"]) for b in rows[-LONG:]) / LONG
+    return {
+        "close": round(close, 2),
+        "ma200": round(ma, 2),
+        "gap_pct": round((close / ma - 1) * 100, 2),
+    }
+
+
+def sharp(h: dict) -> str | None:
+    """ "단기 급등" / "단기 급락" when the 5-day gap is rare for SOXL itself."""
+    if h["rarer_pct"] is None or h["rarer_pct"] > SHARP_PCT:
+        return None
+    return "단기 급등" if h["gap5_pct"] >= 0 else "단기 급락"

@@ -66,10 +66,11 @@ git -C "$ECC" fetch -q origin '+refs/heads/*:refs/remotes/origin/*'
 ```
 
 Run it after step 3, because step 3 can move the session date. It also downloads SOXL daily bars
-from Yahoo for the overheating check (distance from the 5-day average, volume ratio). If it prints
+from Yahoo for the overheating check (SOXL against its 5- and 20-day averages and volume ratio,
+SOXX against its 200-day average). If it prints
 `OVERHEATING CHECK MISSING`, save SOXL daily bars from a market data connector (at least the last
-1 year, `[{"date": "YYYY-MM-DD", "close": 0.0, "volume": 0}, ...]`) to `/tmp/mr/soxl_bars.json` and
-run it again with `--soxl-bars /tmp/mr/soxl_bars.json`; without a connector, go on and the block is
+1 year, `[{"date": "YYYY-MM-DD", "close": 0.0, "volume": 0}, ...]`) to `/tmp/mr/soxl_bars.json` (and
+SOXX to `/tmp/mr/soxx_bars.json`) and run it again with `--soxl-bars` / `--soxx-bars`; without a connector, go on and the block is
 left out. If it prints `STALE`, wait ten
 minutes, `git fetch origin live-log`, and run it once more. Still stale: go on, the card marks the
 older date. A missing source is shown as missing; never fill it from memory.
