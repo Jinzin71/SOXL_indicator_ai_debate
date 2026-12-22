@@ -26,6 +26,7 @@ from market_risk import uscal
 SYMBOL = re.compile(r"^SPXW?\s+(\d{6})([CP])(\d{8})$")
 RATE, DIV = 0.04, 0.013
 BAND = 0.15
+MIN_CONTRACTS = 1000  # with open interest; a full read has several thousand
 _N = NormalDist()
 
 
@@ -124,6 +125,19 @@ def refresh_spx(snap: dict, spot: float, latest: dt.date) -> None:
             "chg_pct": (spot / q["last"] - 1) * 100,
             "date": latest.isoformat(),
         }
+
+
+def usable_flip(flip: float | None, used: int, hist: dict, session: str):
+    """``(flip, recorded)``: the fresh flip, else the one already recorded for ``session``.
+
+    The connector returns open interest 0 for almost every contract from some time in the Korean
+    morning until the exchange publishes the new figures. A handful of left-over contracts would
+    still give a number, so a thin chain counts as no flip.
+    """
+    if flip is not None and used >= MIN_CONTRACTS:
+        return flip, False
+    old = hist.get("gamma", {}).get(session)
+    return old, old is not None
 
 
 def apply_flip(snap: dict, flip: float | None, spot: float, live_spot: bool, asof: str) -> dict:

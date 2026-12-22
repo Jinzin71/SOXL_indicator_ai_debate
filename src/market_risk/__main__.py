@@ -52,7 +52,7 @@ session and what is scheduled in the next 1-3 days. Use only facts you found; no
 - subline: one concrete fact from snapshot numbers that backs the headline.
 - news_1, news_2 (required), news_3 (optional): what moved the market overnight, one line each,
   concrete (who said what / which data / which stocks or sectors, with numbers from the article),
-  ending with the outlet in parentheses, e.g. "... (Reuters)". About 55 Korean characters max.
+  without naming the outlet. About 55 Korean characters max.
 - scenario_title / scenario_line1 / scenario_line2: only when there is NO integrated card
   ("<date> <event>에서 <outcome>이 나온다면" / who benefits or suffers and why / time in KST and
   what would weaken it). The integrated card's path_* and watch_* replace them.
@@ -189,6 +189,8 @@ def main(argv=None) -> int:
     cs.add_argument("--files", nargs="+", required=True, help="globs of saved snapshot responses")
     cs.add_argument("--snapshot", required=True, help="snapshot.json from collect (updated)")
     cs.add_argument("--spot", type=float, help="SPX level (default: snapshot S&P 500 close)")
+    cs.add_argument("--history", help="history.json: its flip is used when the chain is unusable")
+    cs.add_argument("--record", action="store_true", help="also write a fresh flip to --history")
     sub.add_parser("should-send")
     m = sub.add_parser("message")
     m.add_argument("text")
@@ -295,7 +297,7 @@ def main(argv=None) -> int:
             )
         )
     elif a.cmd == "gamma-clearstreet":
-        from market_risk import clearstreet, gamma
+        from market_risk import clearstreet, gamma, uscal
 
         snap = _json(a.snapshot)
         spot = a.spot or snap["quotes"]["spx"]["last"]
@@ -303,19 +305,27 @@ def main(argv=None) -> int:
         rows = clearstreet.read_contracts(a.files)
         chain_d = clearstreet.build_chain(rows, spot, today, asof=f"Clear Street {today}")
         chain = gamma.load_chain_file(json.dumps(chain_d).encode())
-        f = gamma.flip(chain, today)
+        hist = hist_mod.load(Path(a.history)) if a.history else {}
+        used = len(chain["options"])
+        session = uscal.last_session_for_report(today).isoformat()
+        f = gamma.flip(chain, today) if used else None
+        f, recorded = clearstreet.usable_flip(f, used, hist, session)
         clearstreet.apply_flip(snap, f, spot, a.spot is not None, chain["asof"])
         Path(a.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1), "utf-8")
+        if a.record and a.history and not recorded and snap["gamma"].get("flip"):
+            hist["gamma"][snap["session"]] = snap["gamma"]["flip"]
+            hist_mod.save(Path(a.history), hist)
         expiries = sorted({o["expiry"] for o in chain_d["options"]})
         print(
             json.dumps(
                 {
                     "flip": snap["gamma"].get("flip"),
                     "error": snap["gamma"].get("error"),
+                    "from_history": recorded,
                     "session": snap["session"],
                     "spot": spot,
                     "contracts_read": len(rows),
-                    "contracts_used": len(chain["options"]),
+                    "contracts_used": used,
                     "dropped_strikes": chain_d["dropped_strikes"],
                     "expiries": expiries,
                 },

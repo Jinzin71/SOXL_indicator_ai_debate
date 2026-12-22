@@ -265,6 +265,18 @@ def test_clearstreet_flip_belongs_to_the_latest_session():
     assert "flip" not in clearstreet.apply_flip(snap("2026-12-21"), None, 1.0, True, "x")["gamma"]
 
 
+def test_unusable_chain_falls_back_to_the_recorded_flip():
+    from market_risk import clearstreet
+
+    hist = {"gamma": {"2026-12-21": 7340.92}}
+    assert clearstreet.usable_flip(7350.0, 5000, hist, "2026-12-21") == (7350.0, False)
+    assert clearstreet.usable_flip(6000.0, 12, hist, "2026-12-21") == (7340.92, True)
+    assert clearstreet.usable_flip(None, 0, hist, "2026-12-22") == (
+        None,
+        False,
+    )  # never an older day
+
+
 def test_explanations_follow_the_state():
     from market_risk import explain
 
