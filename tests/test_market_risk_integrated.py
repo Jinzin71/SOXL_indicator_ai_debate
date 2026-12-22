@@ -148,15 +148,46 @@ def test_card_renders_with_and_without_sources(tmp_path, with_soxl):
     if with_soxl:
         s = soxl.load("ref", "2026-12-21", fake_git(["2026-12-18", "2026-12-21"]))
     snap = snapshot(s)
-    integrated.draw(snap, NARR, tmp_path / "a.png")
-    assert (tmp_path / "a.png").stat().st_size > 10_000
+    cover, details = integrated.draw(snap, NARR, tmp_path)
+    assert cover == ["integrated.png"] and details[0] == "detail.png"
+    assert all((tmp_path / n).stat().st_size > 10_000 for n in cover + details)
     text = integrated.caption(snap, NARR)
     assert ("SOXL $44.24" in text) is with_soxl and len(text) < telegram.CAPTION_MAX
+    assert "변동 경보" not in text
 
 
-def test_card_refuses_text_that_does_not_fit(tmp_path):
+def test_cover_refuses_a_sentence_that_is_too_long(tmp_path):
     with pytest.raises(integrated.TextTooWide, match="room for about"):
-        integrated.draw(snapshot(None), NARR | {"path_up": "가" * 90}, tmp_path / "a.png")
+        integrated.draw(snapshot(None), NARR | {"overall_title": "가" * 90}, tmp_path)
+
+
+def test_research_model_is_shown_only_when_it_warns():
+    assert soxl.model_warning(soxl.compact(brief())) is None
+    assert "경고" in soxl.model_warning(soxl.compact(brief(final_stage="WARNING")))
+
+
+def test_up_is_red_and_down_is_blue():
+    from market_risk import layout, render
+
+    assert render._move(0.66, ".2f", "%") == ("▲ 0.66%", layout.UP)
+    assert render._move(-0.15, ".2f", "%p") == ("▼ 0.15%p", layout.DOWN)
+    assert render._move(0.0, ".2f", "%")[0].startswith("보합")
+
+
+def test_history_goes_out_only_when_the_level_changes():
+    from market_risk import render
+
+    days = {"2026-12-18": "완화", "2026-12-19": "완화"}
+    assert not render.level_changed({"days": days})
+    assert render.level_changed({"days": days | {"2026-12-22": "주의"}})
+
+
+def test_long_content_continues_on_a_second_image(tmp_path):
+    from market_risk import layout
+
+    blocks = [layout.Card([layout.Text("긴 글 " * 120, 34)]) for _ in range(4)]
+    names = layout.render(tmp_path, "p", "제목", "부제", blocks)
+    assert len(names) > 1 and names[1] == "p_2.png"
 
 
 def test_album_is_one_message_with_one_caption(tmp_path, monkeypatch):
@@ -186,3 +217,11 @@ def test_spx_card_moves_only_across_one_session(date, moved):
     assert (q["last"] == 7349.16) is moved
     if moved:
         assert q["date"] == "2026-12-21" and round(q["chg_pct"], 2) == 0.66
+
+
+def test_send_follows_the_page_list(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(telegram, "send_album", lambda paths, caption="": sent.append(paths))
+    (tmp_path / "pages.json").write_text('["integrated.png", "daily.png"]', "utf-8")
+    assert cli.main(["send", "--out", str(tmp_path)]) == 0
+    assert sent == [[tmp_path / "integrated.png", tmp_path / "daily.png"]]

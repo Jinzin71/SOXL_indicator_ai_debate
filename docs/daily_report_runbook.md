@@ -1,7 +1,10 @@
 # Daily integrated market report: runbook
 
-The scheduled Claude run follows this file. It sends ONE Telegram message a day: three images
-(integrated reading, US market risk check, judgment history) with one caption. Do not modify code
+The scheduled Claude run follows this file. It sends ONE Telegram message a day: an album of
+phone-sized images with one caption, in the order of `pages.json`: the 30-second cover
+(`integrated.png`), the explanation (`detail*.png`), the US market risk check (`daily*.png`) and,
+only on the day the risk level changes, the judgment history (`history*.png`). The number of
+images therefore varies (usually 7, 8 with the history; Telegram takes at most 10). Do not modify code
 during a run. All report text is Korean, casual tone ("~했어", "~야"), for a reader who does not
 know finance terms. Never print secret values.
 
@@ -102,8 +105,9 @@ Numbers come only from the snapshot, the SOXL briefing, AgentNews or articles yo
 /tmp/v/bin/python -m market_risk send --out /tmp/mr/out
 ```
 
-Look at all three PNGs before sending. `TextTooWide` names the line and how many characters fit:
-shorten it and render again. The caption is written by `render` (`caption.txt`).
+Look at every PNG listed in `/tmp/mr/out/pages.json` before sending. `TextTooWide` names a cover
+line that is too long and about how many characters fit: shorten it and render again. The caption is written by
+`render` (`caption.txt`).
 
 ## 8. Save the history
 
