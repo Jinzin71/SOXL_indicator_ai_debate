@@ -137,6 +137,7 @@ def snapshot(s):
         "judgment": {"level": "완화"},
         "soxl": s,
         "agentnews": {"error": "글이 없음"},
+        "ecc": {"date": "2026-12-14", "old": False},
         "macro": {"errors": []},
     }
 

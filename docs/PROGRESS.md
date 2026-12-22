@@ -605,4 +605,6 @@
 - [x] 세 리포의 정보를 텔레그램 한 묶음으로 통합: `market_risk inputs`(SOXL 브리핑·AgentNews·공식 거시 지표), 통합 해석 카드, 묶음 전송
 - [x] live-brief: 계산·기록·신호 파일은 그대로, 별도 텔레그램 메시지만 끔(`--no-telegram`, 저장소 변수 `LIVE_BRIEF_TELEGRAM=on`이면 다시 켬)
 - [x] ECC의 SOXL 조사 문서를 `research/soxl_reports/`로 이동
-- [ ] 병합과 예약 작업 전환, 첫 정기 전송 확인
+- [x] ECC 리포는 남겨 두고(사용자 결정 2026-12-22) 매일 최신 SOXL 조사 보고서를 읽어 '이어 보는 쟁점' 칸에 반영(`market_risk/ecc.py`)
+- [x] 병합과 예약 작업 전환(화~토 09:47 KST)
+- [ ] 첫 정기 전송 확인
