@@ -1,0 +1,187 @@
+import datetime as dt
+import json
+
+import pytest
+
+from market_risk import __main__ as cli
+from market_risk import agentnews, explain, integrated, macro, soxl, telegram
+
+DAY = dt.date(2026, 12, 22)
+NOW = dt.datetime(2026, 12, 22, 0, 47, tzinfo=dt.UTC)
+GOOD = "# Finance / Macro 2026-12-22 00:00 UTC update\n[x](/finance/updates/2026-12-22-00/)\n"
+
+
+def test_agentnews_accepts_only_the_exact_edition():
+    assert agentnews.problem(GOOD, DAY) is None
+    assert agentnews.problem("", DAY) == "empty response"
+    assert "not found" in agentnews.problem(GOOD, dt.date(2026, 12, 23))
+    assert "marker" in agentnews.problem("2026-12-22 06:00 UTC", DAY)
+    assert "HTML" in agentnews.problem("<!doctype html>" + GOOD, DAY)
+    other = GOOD + "/finance/updates/2026-12-21-18/"
+    assert agentnews.problem(other, DAY) == "another edition: 2026-12-21-18"
+
+
+def test_agentnews_missing_edition_says_why():
+    def get(url):
+        if url.endswith("archive.md"):
+            return b"/finance/updates/2026-12-18-12/"
+        return b"# old 2026-12-18 12:00 UTC"
+
+    out = agentnews.edition(DAY, NOW, get)
+    assert "2026-12-18 12:00" in out["error"] and "text" not in out
+    ok = agentnews.edition(DAY, NOW, lambda url: GOOD.encode())
+    assert ok["url"] == agentnews.edition_url(DAY)
+
+
+CSV = b'Date,"2 Yr","10 Yr"\n12/21/2026,4.86,5.02\n12/18/2026,4.81,4.98\n'
+
+
+def test_treasury_uses_the_newest_row_in_any_order():
+    t = macro.treasury(DAY, lambda url: CSV)
+    assert (t["date"], t["y2_chg_bp"], t["y10_chg_bp"], t["spread_bp"]) == ("2026-12-21", 5, 4, 16)
+
+
+def test_monthly_yoy_matches_by_month_not_position(monkeypatch):
+    s = [
+        (dt.date(2025, 11, 1), 100.0),
+        (dt.date(2026, 10, 1), 102.0),
+        (dt.date(2026, 11, 1), 103.0),
+    ]
+    monkeypatch.setattr(macro.fetch, "fred_series", lambda *a, **k: s)
+    assert macro.monthly("X", DAY, True)["yoy_pct"] == 3.0
+    monkeypatch.setattr(macro.fetch, "fred_series", lambda *a, **k: s[1:])
+    assert macro.monthly("X", DAY, True)["yoy_pct"] is None
+
+
+def test_macro_failure_is_listed_not_raised(monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(macro.fetch, "_retry", boom)
+    m = macro.collect(DAY)
+    assert "treasury: RuntimeError" in m["errors"] and macro.line(m) == ""
+
+
+def brief(as_of="2026-12-21", **kw):
+    tech = dict(close=44.24, change_pct_1d=-2.28, e_upper=43.43, e_lower=32.1)
+    tech |= dict(rsi=48.7, rsi_signal=48.8, sto_k=66.7, sto_d=48.2)
+    return {
+        "as_of": as_of,
+        "final_stage": "NORMAL",
+        "facts": {"technical": tech},
+        "t7_barrier": {"up_pct": 53.8},
+        "next_day": {
+            "event_rate_pct": 42,
+            "recent": {"event_rate_pct": 57, "up_rate_pct": 34, "down_rate_pct": 23},
+        },
+        "ma20_arithmetic": {"state": -1, "direction": "하락 중", "flip_days": 2},
+        "swing_conditions": {"count": 0},
+        "bear_alert": {"state": "OFF", "margin_pct": 0.0949},
+        "message": "m",
+    } | kw
+
+
+def fake_git(days):
+    def git(cmd, *args):
+        if cmd == "ls-tree":
+            return "\n".join(f"live/briefs/{d}.json" for d in days) + "\n"
+        return json.dumps(brief(args[0].rsplit("/", 1)[-1].removesuffix(".json")))
+
+    return git
+
+
+def test_soxl_load_latest_up_to_the_session():
+    git = fake_git(["2026-12-18.followup", "2026-12-18", "2026-12-21"])
+    s = soxl.load("ref", "2026-12-21", git)
+    assert s["as_of"] == "2026-12-21" and not s["stale"] and len(s["closes"]) == 2
+    assert soxl.load("ref", "2026-12-22", git)["stale"]
+    old = soxl.load("ref", "2026-12-20", git)  # never a briefing after the session
+    assert old["as_of"] == "2026-12-18" and old["stale"]
+    with pytest.raises(RuntimeError):
+        soxl.load("ref", "2026-12-01", git)
+
+
+def test_signals_and_agreement():
+    s = soxl.compact(brief())
+    sig = soxl.signals("완화", s)
+    assert [x["tone"] for x in sig] == ["ok", "ref", "ok", "watch"]
+    assert soxl.agreement(sig) == "경고는 없고 1개가 주의, 2개가 안정이야."  # model not counted
+    on = soxl.compact(brief(bear_alert={"state": "ON", "margin_pct": -0.01}))
+    assert "엇갈려" in soxl.agreement(soxl.signals("완화", on))
+    none = soxl.signals("위험", None)
+    assert [x["tone"] for x in none] == ["alarm", "none", "none", "none"]
+    assert "자료가 없는 신호가 3개" in soxl.agreement(none)
+    bare = soxl.signals("완화", soxl.compact({"as_of": "2026-12-21"}))
+    assert [x["tone"] for x in bare[1:]] == ["none"] * 3  # missing inputs never read as calm
+
+
+def test_every_live_stage_is_known():
+    from soxl_alert.live.debate import STAGES
+
+    assert set(STAGES) == set(soxl.STAGES)
+
+
+def test_explain_soxl_follows_the_state():
+    s = soxl.compact(brief())
+    assert "많이 오른 자리" in explain.soxl(s)[0] and "57%" in explain.soxl(s)[2]
+    assert len(explain.soxl({"technical": {}})) == 1
+
+
+NARR = {k: "짧은 문장이야." for k in cli.INTEGRATED_KEYS}
+
+
+def snapshot(s):
+    return {
+        "report_date": "2026-12-22",
+        "session": "2026-12-21",
+        "judgment": {"level": "완화"},
+        "soxl": s,
+        "agentnews": {"error": "글이 없음"},
+        "macro": {"errors": []},
+    }
+
+
+@pytest.mark.parametrize("with_soxl", [True, False])
+def test_card_renders_with_and_without_sources(tmp_path, with_soxl):
+    s = None
+    if with_soxl:
+        s = soxl.load("ref", "2026-12-21", fake_git(["2026-12-18", "2026-12-21"]))
+    snap = snapshot(s)
+    integrated.draw(snap, NARR, tmp_path / "a.png")
+    assert (tmp_path / "a.png").stat().st_size > 10_000
+    text = integrated.caption(snap, NARR)
+    assert ("SOXL $44.24" in text) is with_soxl and len(text) < telegram.CAPTION_MAX
+
+
+def test_card_refuses_text_that_does_not_fit(tmp_path):
+    with pytest.raises(integrated.TextTooWide, match="room for about"):
+        integrated.draw(snapshot(None), NARR | {"path_up": "가" * 90}, tmp_path / "a.png")
+
+
+def test_album_is_one_message_with_one_caption(tmp_path, monkeypatch):
+    sent = {}
+    monkeypatch.setattr(
+        telegram, "_post", lambda m, body, ctype, env=None: sent.update(m=m, b=body) or {"ok": True}
+    )
+    paths = []
+    for i in range(3):
+        p = tmp_path / f"{i}.png"
+        p.write_bytes(b"x")
+        paths.append(p)
+    telegram.send_album(paths, "요약", {"TELEGRAM_BOT_TOKEN": "t", "TELEGRAM_CHAT_ID": "1"})
+    assert sent["m"] == "sendMediaGroup"
+    assert sent["b"].count(b'"type": "photo"') == 3 and sent["b"].decode().count('"caption"') == 1
+
+
+@pytest.mark.parametrize(
+    "date, moved", [("2026-12-18", True), ("2026-12-17", False), ("2026-12-21", False)]
+)
+def test_spx_card_moves_only_across_one_session(date, moved):
+    from market_risk import clearstreet
+
+    snap = {"quotes": {"spx": {"last": 7301.33, "chg_pct": 1.46, "date": date}}}
+    clearstreet.refresh_spx(snap, 7349.16, dt.date(2026, 12, 21))
+    q = snap["quotes"]["spx"]
+    assert (q["last"] == 7349.16) is moved
+    if moved:
+        assert q["date"] == "2026-12-21" and round(q["chg_pct"], 2) == 0.66

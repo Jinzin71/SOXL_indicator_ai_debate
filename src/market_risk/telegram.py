@@ -10,6 +10,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
+CAPTION_MAX = 1024  # Telegram limit for a photo caption
 API = "https://api.telegram.org/bot{token}/{method}"
 
 
@@ -60,6 +61,16 @@ def send_photo(path, caption: str = "", env=None) -> dict:
     _, chat = _creds(env)
     body, ctype = _multipart({"chat_id": chat, "caption": caption[:1000]}, {"photo": path})
     return _post("sendPhoto", body, ctype, env)
+
+
+def send_album(paths, caption: str = "", env=None) -> dict:
+    """2-10 images as one grouped message; the caption belongs to the first image."""
+    _, chat = _creds(env)
+    media = [{"type": "photo", "media": f"attach://p{i}"} for i in range(len(paths))]
+    media[0]["caption"] = caption[:CAPTION_MAX]
+    fields = {"chat_id": chat, "media": json.dumps(media, ensure_ascii=False)}
+    body, ctype = _multipart(fields, {f"p{i}": p for i, p in enumerate(paths)})
+    return _post("sendMediaGroup", body, ctype, env)
 
 
 def send_message(text: str, env=None) -> dict:

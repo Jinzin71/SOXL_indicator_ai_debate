@@ -113,6 +113,19 @@ def build_chain(rows: dict[str, dict], spot: float, today: dt.date, asof: str = 
     return {"spot": spot, "asof": asof, "options": out, "dropped_strikes": dropped}
 
 
+def refresh_spx(snap: dict, spot: float, latest: dt.date) -> None:
+    """Move the S&P 500 card to the latest close when its own source is exactly one session behind
+    (otherwise the daily change would span several sessions, so the card keeps its older date).
+    The judgment's inputs are not touched."""
+    q = snap.get("quotes", {}).get("spx", {})
+    if q.get("date") == uscal.last_session_for_report(latest).isoformat():
+        snap["quotes"]["spx"] = {
+            "last": spot,
+            "chg_pct": (spot / q["last"] - 1) * 100,
+            "date": latest.isoformat(),
+        }
+
+
 def apply_flip(snap: dict, flip: float | None, spot: float, live_spot: bool, asof: str) -> dict:
     """Write the flip into the snapshot, under the session the option chain belongs to.
 
@@ -122,6 +135,8 @@ def apply_flip(snap: dict, flip: float | None, spot: float, live_spot: bool, aso
     for, the previous session, so it is dropped and the 50-day panel is used.
     """
     latest = uscal.last_session_for_report(dt.date.fromisoformat(snap["report_date"]))
+    if live_spot:
+        refresh_spx(snap, spot, latest)
     stale = dt.date.fromisoformat(snap["session"]) < latest
     if flip is None:
         snap["gamma"] = {"error": "no flip found"}

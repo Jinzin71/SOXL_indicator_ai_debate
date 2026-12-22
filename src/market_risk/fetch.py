@@ -47,8 +47,8 @@ OAS = {
 MONTHLY_VX = re.compile(r"^VX/([FGHJKMNQUVXZ])(\d)$")
 
 
-def http_get(url: str, timeout: float = TIMEOUT_S) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+def http_get(url: str, timeout: float = TIMEOUT_S, accept: str = "*/*") -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
     with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 (fixed https hosts)
         return r.read()
 

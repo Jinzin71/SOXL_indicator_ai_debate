@@ -600,3 +600,9 @@
 - [x] livelog brief 필드, live-report `bear_alert`(켜짐 기간·비율)
 - [x] 시험: 정답 벡터 3,927세션(2011-04-20~2026-12-01) 100% 일치, 룩어헤드, 스키마, 덮어쓰기 금지, dry-run 보호, 메시지 길이. 전체 632 통과 / 4 건너뜀(실패 6·오류 6은 `data/raw` 없음, 변경 전과 같음), ruff 통과. 보고서 21절
 - [ ] Yahoo 429로 전체 dry-run 못 함(실제 QQQ 막대로 부분 dry-run만 함). main에 합친 뒤 첫 정기 전송에서 두 줄과 신호 파일 확인
+
+## 통합 시장 리포트 (결정 기록 39, 사용자 요청 2026-12-22)
+- [x] 세 리포의 정보를 텔레그램 한 묶음으로 통합: `market_risk inputs`(SOXL 브리핑·AgentNews·공식 거시 지표), 통합 해석 카드, 묶음 전송
+- [x] live-brief: 계산·기록·신호 파일은 그대로, 별도 텔레그램 메시지만 끔(`--no-telegram`, 저장소 변수 `LIVE_BRIEF_TELEGRAM=on`이면 다시 켬)
+- [x] ECC의 SOXL 조사 문서를 `research/soxl_reports/`로 이동
+- [ ] 병합과 예약 작업 전환, 첫 정기 전송 확인

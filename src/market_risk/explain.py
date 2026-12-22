@@ -67,3 +67,33 @@ def moving_average(above: bool) -> list[str]:
     else:
         out.append("아래에 있으면 최근 평균보다 싸, 아직 흐름이 약하다는 뜻이야.")
     return out
+
+
+def soxl(s: dict) -> list[str]:
+    """What the SOXL panel's band, oscillators and next-day frequency say (state only)."""
+    t = s.get("technical") or {}
+    if not t:
+        return ["지표를 계산할 자료가 부족해서 오늘은 해설을 붙이지 못했어."]
+    if t["close"] > t["e_upper"]:
+        band = "상단 위는 평소보다 많이 오른 자리라는 뜻이야."
+    elif t["close"] < t["e_lower"]:
+        band = "하단 아래는 평소보다 많이 내린 자리라는 뜻이야."
+    else:
+        band = "안쪽이면 평소 움직임 범위에 있다는 뜻이야."
+    if t["rsi"] >= 70:
+        rsi = "70 이상이라 짧은 기간에 많이 산 상태야."
+    elif t["rsi"] <= 30:
+        rsi = "30 이하라 짧은 기간에 많이 판 상태야."
+    else:
+        rsi = "30~70 사이라 어느 쪽으로도 치우치지 않았어."
+    out = [
+        f"E밴드는 최근 20일 평균에서 위아래 15%를 그은 범위야. {band}",
+        f"RSI는 최근 오름폭과 내림폭을 비교한 0~100 점수야. {rsi}",
+    ]
+    n = s.get("next_day") or {}
+    if n.get("recent") is not None:
+        out.append(
+            f"다음 날 ±5%는 지금처럼 출렁이던 과거의 날 중 {n['recent']}%에서 "
+            "다음 날 5% 넘게 움직였다는 뜻이야."
+        )
+    return out

@@ -271,6 +271,7 @@ def daily(snap: dict, narr: dict, path) -> None:
     c.footer(
         [
             "자료  FRED (지수·유가·금리, ICE BofA OAS) · Cboe VIX/VX · "
+            + ("미국 재무부 · " if snap["quotes"]["ust10"].get("source") else "")
             + (
                 f"{(snap.get('gamma') or {}).get('source') or 'Cboe'} 옵션 · "
                 if (snap.get("gamma") or {}).get("flip")
