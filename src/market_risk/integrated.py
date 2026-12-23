@@ -242,6 +242,26 @@ def _bullets(title: str, asof: str, lines: list[str], old: bool = False) -> Card
     return Card(body + [Text("•  " + x, 32) for x in lines], gap=12)
 
 
+def _issues(snap: dict, narr: dict) -> tuple[Card, Card | None]:
+    """The open questions with the day they were renewed, and the day's deep look if any."""
+    title = "SOXL 조사에서 이어 보는 쟁점"
+    lines = [narr[f"issue_{i}"] for i in (1, 2, 3) if narr.get(f"issue_{i}")]
+    saved, rs = snap.get("issues"), snap.get("ecc") or {"error": "missing"}
+    if saved:
+        late = saved["date"] != snap["report_date"]
+        asof = f"{_md(saved['date'])} 갱신" + ("  (오늘은 갱신하지 못했어)" if late else "")
+        card = _bullets(title, asof, lines, late)
+    elif rs.get("error"):
+        card = _bullets(title, "", ["오늘은 지난 조사 자료를 받지 못했어."])
+    else:
+        old = "  (오래된 자료)" if rs["old"] else ""
+        card = _bullets(title, f"{_md(rs['date'])} 조사 기준{old}", lines, rs["old"])
+    topic = ((saved or {}).get("deep") or {}).get("topic")
+    if not topic:
+        return card, None
+    return card, _bullets("오늘 깊게 본 쟁점", topic, [narr[f"deep_{i}"] for i in (1, 2, 3)])
+
+
 def _details(snap: dict, narr: dict, out_dir) -> list[str]:
     s = snap.get("soxl")
     sig = soxl.signals(snap["judgment"]["level"], s)
@@ -264,18 +284,7 @@ def _details(snap: dict, narr: dict, out_dir) -> list[str]:
     ):
         paths += [Gap(8), Text(tag, 30, col, "bold"), Text(narr[key], 32)]
 
-    rs = snap.get("ecc") or {"error": "missing"}
-    if rs.get("error"):
-        issues = _bullets(
-            "SOXL 조사에서 이어 보는 쟁점", "", ["오늘은 지난 조사 자료를 받지 못했어."]
-        )
-    else:
-        issues = _bullets(
-            "SOXL 조사에서 이어 보는 쟁점",
-            f"{_md(rs['date'])} 조사 기준" + ("  (오래된 자료)" if rs["old"] else ""),
-            [narr[f"issue_{i}"] for i in (1, 2, 3) if narr.get(f"issue_{i}")],
-            rs["old"],
-        )
+    issues, deep = _issues(snap, narr)
     an = snap["agentnews"]
     if an.get("error"):
         agent = _bullets("더 알아둘 것", "", ["오늘은 추가 뉴스를 받지 못했어."])
@@ -288,6 +297,7 @@ def _details(snap: dict, narr: dict, out_dir) -> list[str]:
     blocks = [
         Card(together, gap=4),
         Card(paths, gap=4),
+        deep,
         _soxl_card(s, narr["soxl_note"]),
         issues,
         agent,

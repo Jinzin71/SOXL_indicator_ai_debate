@@ -28,24 +28,37 @@ def pdf(data):
 
 
 def test_newest_report_over_every_branch(tmp_path):
-    e = tmp_path / "ecc"
+    e, own = tmp_path / "ecc", tmp_path / "own"
+    make(own, {"README.md": "x"})
     make(e, {"reports/2026-12-14/soxl-report-2026-12-14.pdf": "new", "README.md": "x"}, "main")
     memo = {
         "reports/2026-12-09/soxl-decision-memo.md": "memo",
         "reports/2026-12-09/soxl-report-2026-12-09.pdf": "p",
     }
     make(e, memo, "other")
-    r = ecc.load(dt.date(2026, 12, 22), e, tmp_path, pdf)
+    r = ecc.load(dt.date(2026, 12, 22), e, own, pdf)
     assert (r["date"], r["text"], r["source"], r["old"]) == ("2026-12-14", "pdf:new", "ECC", False)
-    r = ecc.load(dt.date(2026, 12, 10), e, tmp_path, pdf)  # never a report after the day
+    r = ecc.load(dt.date(2026, 12, 10), e, own, pdf)  # never a report after the day
     assert (r["date"], r["text"]) == ("2026-12-09", "memo")  # memo wins over the PDF
-    assert ecc.load(dt.date(2027, 1, 5), e, tmp_path, pdf)["old"]
+    assert ecc.load(dt.date(2027, 1, 5), e, own, pdf)["old"]
 
 
 def test_copy_is_used_without_an_ecc_checkout(tmp_path):
     own = tmp_path / "own"
     make(own, {"research/soxl_reports/2026-12-08/soxl-decision-memo.md": "copy"})
     r = ecc.load(dt.date(2026, 12, 22), tmp_path / "absent", own, pdf)
-    assert (r["source"], r["text"]) == ("copy", "copy")
+    assert (r["source"], r["text"]) == ("own", "copy")
     with pytest.raises(RuntimeError):
         ecc.load(dt.date(2026, 12, 1), None, own, pdf)
+
+
+def test_weekly_report_of_this_repository_wins_when_newer(tmp_path):
+    e, own = tmp_path / "ecc", tmp_path / "own"
+    make(e, {"reports/2026-12-14/soxl-report-2026-12-14.pdf": "ecc"}, "main")
+    weekly = {"research/soxl_reports/2026-12-20/soxl-decision-memo.md": "weekly"}
+    make(own, weekly, "report-state")
+    git(own, "rm", "-rq", "research")
+    git(own, "commit", "-qm", "only on report-state", "--allow-empty")
+    r = ecc.load(dt.date(2026, 12, 22), e, own, pdf)
+    assert (r["date"], r["source"], r["text"]) == ("2026-12-20", "own", "weekly")
+    assert ecc.load(dt.date(2026, 12, 19), e, own, pdf)["text"] == "pdf:ecc"

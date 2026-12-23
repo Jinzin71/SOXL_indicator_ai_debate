@@ -187,6 +187,22 @@ def test_a_crash_day_is_not_called_calm(tmp_path):
     )
 
 
+def test_issue_card_shows_the_renewal_day_and_the_deep_look():
+    def texts(card):
+        return [i.s for i in card.items]
+
+    narr = NARR | {f"deep_{i}": f"깊게 {i}" for i in (1, 2, 3)}
+    deep = {"topic": "수출통제 법안", "file": "x.md"}
+    snap = snapshot(None) | {"issues": {"date": "2026-12-22", "deep": deep}}
+    card, look = integrated._issues(snap, narr)
+    assert texts(card)[1] == "12/22 갱신"
+    assert texts(look)[1:] == ["수출통제 법안", "•  깊게 1", "•  깊게 2", "•  깊게 3"]
+    snap["issues"] = {"date": "2026-12-21", "deep": None}
+    card, look = integrated._issues(snap, narr)
+    assert "오늘은 갱신하지 못했어" in texts(card)[1] and look is None
+    assert texts(integrated._issues(snapshot(None), narr)[0])[1] == "12/14 조사 기준"
+
+
 def test_cover_refuses_a_sentence_that_is_too_long(tmp_path):
     with pytest.raises(integrated.TextTooWide, match="room for about"):
         integrated.draw(snapshot(None), NARR | {"overall_title": "가" * 90}, tmp_path)

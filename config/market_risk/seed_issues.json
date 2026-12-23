@@ -1,0 +1,103 @@
+{
+ "date": "2026-12-23",
+ "searched": {
+  "regulation": "반도체 수출통제 법안이 의회를 통과해 새 쟁점으로 추가",
+  "companies": "엔비디아 신용등급 하향, 조사는 계속",
+  "ai_spending": "코어위브 자금 조달 확인, 12/21 이후 새 소식은 못 찾음",
+  "supply": "마이크론 실적 뒤 메모리 가격 정점 우려",
+  "rates": "10년물 금리가 5%를 다시 넘음",
+  "geopolitics": "호르무즈 해협 선박 공격으로 유가 상승",
+  "flows": "SOXL 상품 변경의 새 발표는 못 찾음",
+  "open": "반도체 설계 소프트웨어 급락도 수출통제 법안과 같은 날 발생"
+ },
+ "deep": {
+  "topic": "미국 반도체 수출통제 법안",
+  "file": "research/soxl_deep/2026-12-23-chip-export-bill.md"
+ },
+ "issues": [
+  {
+   "id": "chip-export-bill",
+   "title": "중국 반도체 수출통제 법안",
+   "beat": "regulation",
+   "importance": "high",
+   "status": "open",
+   "latest": "상원(12/20)과 하원(12/21, 331 대 0)을 통과. 백악관은 서명 여부를 밝히지 않음",
+   "latest_date": "2026-12-22",
+   "source": "https://www.stocktitan.net/articles/stock-market-today-live-december-22-2026",
+   "next": "대통령 전달일과 서명 여부, 1/3 상원 폐회",
+   "opened": "2026-12-23"
+  },
+  {
+   "id": "nvidia-probes",
+   "title": "엔비디아 조사와 신용등급",
+   "beat": "companies",
+   "importance": "high",
+   "status": "open",
+   "latest": "S&P 글로벌이 신용등급을 AA에서 AA-로 낮추고 수출통제 위반 가능성과 조사를 위험으로 꼽음",
+   "latest_date": "2026-12-22",
+   "source": "https://www.stocktitan.net/articles/stock-market-today-live-december-22-2026",
+   "next": "증권당국·법무부·상무부 조사 결과와 벌금 규모",
+   "opened": "2026-12-14"
+  },
+  {
+   "id": "ai-debt",
+   "title": "AI 투자금을 빚으로 감당할 수 있나",
+   "beat": "ai_spending",
+   "importance": "high",
+   "status": "open",
+   "latest": "코어위브가 43억 달러 대출 등 95억 달러 넘는 자금 조달을 발표. 9월 말 총부채는 약 469억 달러",
+   "latest_date": "2026-12-07",
+   "source": "https://cryptobriefing.com/coreweave-deals-9-5-billion-capital/",
+   "next": "대형 고객의 투자 계획 변경과 추가 차입",
+   "opened": "2026-12-14"
+  },
+  {
+   "id": "memory-peak",
+   "title": "메모리 가격이 정점인가",
+   "beat": "supply",
+   "importance": "normal",
+   "status": "open",
+   "latest": "마이크론이 최대 매출과 다음 분기 약 680억 달러 전망을 냈지만 이익률 전망이 제자리라 시간외 하락",
+   "latest_date": "2026-12-18",
+   "source": "https://www.fool.com/investing/2026/12/18/microns-record-quarter-wasn-t-enough/",
+   "next": "메모리 계약 가격과 경쟁사 실적",
+   "opened": "2026-12-23"
+  },
+  {
+   "id": "fed-hikes",
+   "title": "연준의 추가 금리 인상",
+   "beat": "rates",
+   "importance": "normal",
+   "status": "open",
+   "latest": "10년물 금리가 5.02%로 12/8 이후 처음 5% 위에서 마감. 1월 인상 확률은 약 83%",
+   "latest_date": "2026-12-21",
+   "source": "https://aktiencheck.de/en/artikel/us-anleihen-zehnjaehrige-5-02-prozent-20-jahres-auktion-pce",
+   "next": "12/23 물가 지표, 1/26~27 연준 회의",
+   "opened": "2026-12-14"
+  },
+  {
+   "id": "hormuz-oil",
+   "title": "호르무즈 해협과 유가",
+   "beat": "geopolitics",
+   "importance": "normal",
+   "status": "open",
+   "latest": "선박 공격이 이어지며 WTI가 3.3% 오른 84.34달러에 마감",
+   "latest_date": "2026-12-22",
+   "source": "https://www.stocktitan.net/articles/stock-market-today-live-december-22-2026",
+   "next": "공격 확산 여부와 유가의 물가 영향",
+   "opened": "2026-12-23"
+  },
+  {
+   "id": "leverage-decay",
+   "title": "SOXL 3배 구조의 손실 누적",
+   "beat": "flows",
+   "importance": "normal",
+   "status": "open",
+   "latest": "12/9~12/14에 반도체 지수는 3.71%, SOXL은 14.81% 하락",
+   "latest_date": "2026-12-14",
+   "source": "research/soxl_reports/2026-12-14/soxl-report-2026-12-14.pdf",
+   "next": "하루 변동 폭이 줄어드는지, 상품 분할·병합 발표",
+   "opened": "2026-12-14"
+  }
+ ]
+}

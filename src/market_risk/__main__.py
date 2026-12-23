@@ -1,7 +1,7 @@
-"""CLI: python -m market_risk {collect,inputs,render,send,message}.
+"""CLI: python -m market_risk {collect,inputs,issues,render,send,message}.
 
-Daily flow: collect -> inputs -> (Claude writes narrative.json) -> render -> send. The whole
-procedure is docs/daily_report_runbook.md.
+Daily flow: collect -> inputs -> issues -> (Claude writes narrative.json) -> render -> send. The
+whole procedure is docs/daily_report_runbook.md.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import json
 import sys
 from pathlib import Path
 
-from market_risk import collect, render, telegram
+from market_risk import collect, issues, render, telegram
 from market_risk import history as hist_mod
 
 NARRATIVE_KEYS = (
@@ -42,6 +42,7 @@ INTEGRATED_KEYS = (
     "watch_1",
     "watch_2",
 )
+DEEP_KEYS = ("deep_1", "deep_2", "deep_3")  # only on a day with a deep look
 # Printed after `collect` (and with a missing-key error) so the scheduled run writes a
 # news-driven narrative even though its stored prompt predates these keys.
 NARRATIVE_GUIDE = """
@@ -63,7 +64,7 @@ session and what is scheduled in the next 1-3 days. Use only facts you found; no
 """
 INTEGRATED_GUIDE = """
 === narrative.json guide, integrated card (all required unless marked; Korean, casual tone) ===
-Read the snapshot, the SOXL briefing, the AgentNews text and the ECC report TOGETHER, then say
+Read the snapshot, the SOXL briefing, the AgentNews text and the renewed issues TOGETHER, then say
 what they mean as a whole. State each fact ONCE across the whole report: an event belongs in
 watch_* (when) and path_* (what it would do), a move in the one line that needs it.
 Plain words for a reader who does not know finance terms. No buy / sell
@@ -77,10 +78,11 @@ Never name a source in any sentence (no media, report, website or data provider)
 - soxl_note: one line on the SOXL numbers in plain words (60). No distance from moving
   averages (5, 20, 60 or 200 days): the overheating page draws those.
 - agent_1, agent_2, agent_3 (optional): what AgentNews adds that the other inputs do not (60).
-- issue_1, issue_2, issue_3 (optional): open questions of the ECC research report and where they
-  stand NOW (60). Name the question, then the newest fact with its date. Only what is still open;
-  the report's prices and its hold / sell discussion are out of date and stay out. No newer fact
-  found: say "새 소식 없음".
+- issue_1, issue_2, issue_3 (optional): the three open questions of today's renewed list that
+  matter most for SOXL now (60). Name the question, then the newest fact with its date. Start a
+  question opened today with "새 쟁점: ". No newer fact found: say "새 소식 없음".
+- deep_1, deep_2, deep_3: only on a day with a deep look (60): 1 what happened, 2 what is
+  confirmed and what is not, 3 what decides where it goes next.
 - path_up / path_mid / path_down: "<condition>이면 <flow>. <what would break it>" (60).
 - watch_1, watch_2, watch_3 (optional): "<date time KST> <event> → <how to read it>" (60),
   earliest first. Always keep the "→": the part before it is set large on the cover.
@@ -137,6 +139,19 @@ def add_nasdaq(snap: dict, close: float | None = None) -> None:
             raise RuntimeError("the card is more than one session behind")
     except Exception as e:  # noqa: BLE001 (the card shows its own date)
         snap["nasdaq_error"] = f"{type(e).__name__}: {str(e)[:200]}"
+
+
+def renew_issues(new_file: str, state: Path, snapshot: str | None, day: str | None) -> dict:
+    """Check and save the renewed issue list; with a snapshot, also date the card with it."""
+    snap = _json(snapshot) if snapshot else None
+    date = dt.date.fromisoformat(snap["report_date"] if snap else day)
+    # <root>/market_risk/issues.json: the deep look files are named from the root
+    data = issues.renew(issues.load(state), _json(new_file), date, state.parent.parent, snap)
+    issues.save(state, data)
+    if snap:
+        snap["issues"] = {"date": data["date"], "deep": data["deep"]}
+        Path(snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1), "utf-8")
+    return data
 
 
 def add_inputs(
@@ -197,12 +212,21 @@ def main(argv=None) -> int:
     i.add_argument("--snapshot", required=True)
     i.add_argument("--live-ref", default="origin/live-log")
     i.add_argument("--agentnews-out", required=True, help="where the AgentNews text is written")
-    i.add_argument("--ecc", help="checkout of Jinzin71/ECC; its report goes next to AgentNews")
+    i.add_argument(
+        "--ecc", help="checkout of Jinzin71/ECC; the newest research report goes next to AgentNews"
+    )
     i.add_argument(
         "--soxl-bars", help='JSON list of {"date","close","volume"} if Yahoo is unreachable'
     )
     i.add_argument("--soxx-bars", help="the same list for SOXX")
     i.add_argument("--nasdaq-close", type=float, help="Nasdaq Composite close of the session")
+    i.add_argument("--issues", help="issues.json of report-state: the saved open questions")
+    n = sub.add_parser("issues", help="check and save the renewed list of open questions")
+    n.add_argument("--new", required=True, help="the renewed list, written by Claude")
+    n.add_argument("--state", required=True, help="market_risk/issues.json of report-state")
+    when = n.add_mutually_exclusive_group(required=True)
+    when.add_argument("--snapshot", help="daily report: snapshot.json (updated)")
+    when.add_argument("--day", help="weekly research: the Korean date, YYYY-MM-DD")
     r = sub.add_parser("render")
     r.add_argument("--snapshot", required=True)
     r.add_argument("--narrative", required=True)
@@ -253,6 +277,10 @@ def main(argv=None) -> int:
             soxx_bars=a.soxx_bars,
             nasdaq_close=a.nasdaq_close,
         )
+        saved = None
+        if a.issues:
+            saved = issues.load(Path(a.issues))
+            snap["issues"] = {"date": saved["date"], "deep": None}  # until `issues` renews it
         Path(a.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1), "utf-8")
         s = snap["soxl"] or {}
         print(s.get("message") or f"SOXL briefing missing: {snap['soxl_error']}")
@@ -266,11 +294,25 @@ def main(argv=None) -> int:
             found = {k: s[k] for k in ("heat", "soxx") if k in s}
             print(f"\nOverheating check: {json.dumps(found)}")
         print(json.dumps({k: snap[k] for k in ("agentnews", "ecc", "macro")}, indent=1))
+        if saved:
+            move = issues.sharp_day(snap)
+            print(issues.summary(saved))
+            print(f"\nDEEP LOOK NEEDED: {move}" if move else "\nNo deep look for the SOXL move.")
+            print("Search areas: " + "; ".join(f"{k} = {v}" for k, v in issues.BEATS.items()))
         print(INTEGRATED_GUIDE)
+    elif a.cmd == "issues":
+        try:
+            data = renew_issues(a.new, Path(a.state), a.snapshot, a.day)
+        except ValueError as e:
+            print(f"ISSUES NOT SAVED: {e}", file=sys.stderr)
+            return 2
+        print(issues.summary(data))
     elif a.cmd == "render":
         snap, narr = _json(a.snapshot), _json(a.narrative)
         integrated = "agentnews" in snap  # ``inputs`` ran
         keys = NARRATIVE_KEYS + (INTEGRATED_KEYS if integrated else SCENARIO_KEYS)
+        if ((snap.get("issues") or {}).get("deep") or {}).get("topic"):
+            keys += DEEP_KEYS
         missing = [k for k in keys if k not in narr]
         if missing:
             print(f"narrative missing keys: {missing}", file=sys.stderr)
