@@ -75,16 +75,19 @@ def _close_tile(s: dict | None, badge: str | None) -> Card:
 
 
 def _heat_tile(s: dict | None, badge: str | None) -> Card:
-    """The overheating check in one look: how far SOXL stands from its 5-day average."""
+    """The overheating check in one look: the day's move, then the 5-day average."""
     h = (s or {}).get("heat")
     if not h:
         return _tile("SOXL 과열 점검", "자료 없음", "가격 자료를 받지 못했어.", SUB, badge)
-    tag = heat.sharp(h)
-    value = f"{tag} 상태" if tag else "급등·급락 아님"
-    color = INK if not tag else UP if h["gap5_pct"] >= 0 else DOWN
+    day, tag = heat.day_sharp(h), heat.sharp(h)
+    value = day or (f"{tag} 상태" if tag else "급등·급락 아님")
+    lead = h["day_pct"] if day else h["gap5_pct"]
+    color = INK if not (day or tag) else UP if lead >= 0 else DOWN
     word = "높아" if h["gap5_pct"] >= 0 else "낮아"
     detail = f"5일 평균보다 {abs(h['gap5_pct']):.0f}% {word}."
-    if h["rarer_pct"] is not None:
+    if day:
+        detail = f"{explain.day_move(h)} {detail}"
+    elif h["rarer_pct"] is not None:
         detail += f" 지난 1년 중 이보다 더 벌어진 날은 {h['rarer_pct']}%였어."
     return _tile("SOXL 과열 점검", value, detail, color, badge)
 
@@ -153,7 +156,11 @@ def _summary(h: dict | None, x: dict | None) -> str:
     if h:
         tag = heat.sharp(h)
         move = {"단기 급등": "많이 올랐어", "단기 급락": "많이 내렸어"}.get(tag)
-        parts.append(f"짧게는 {move}." if move else "짧게는 평소 범위에 가까워.")
+        day = {"하루 급등": "크게 올랐어", "하루 급락": "크게 내렸어"}.get(heat.day_sharp(h))
+        if day:
+            parts.append(f"하루 만에 {day}.")
+        short = "5일 평균으로는" if day else "짧게는"
+        parts.append(f"{short} {move}." if move else f"{short} 평소 범위에 가까워.")
     if x:
         side = "위야" if x["gap_pct"] >= 0 else "아래야"
         parts.append(f"긴 흐름(SOXX 200일)으로는 평균 {side}.")
@@ -235,6 +242,26 @@ def _bullets(title: str, asof: str, lines: list[str], old: bool = False) -> Card
     return Card(body + [Text("•  " + x, 32) for x in lines], gap=12)
 
 
+def _issues(snap: dict, narr: dict) -> tuple[Card, Card | None]:
+    """The open questions with the day they were renewed, and the day's deep look if any."""
+    title = "SOXL 조사에서 이어 보는 쟁점"
+    lines = [narr[f"issue_{i}"] for i in (1, 2, 3) if narr.get(f"issue_{i}")]
+    saved, rs = snap.get("issues"), snap.get("ecc") or {"error": "missing"}
+    if saved:
+        late = saved["date"] != snap["report_date"]
+        asof = f"{_md(saved['date'])} 갱신" + ("  (오늘은 갱신하지 못했어)" if late else "")
+        card = _bullets(title, asof, lines, late)
+    elif rs.get("error"):
+        card = _bullets(title, "", ["오늘은 지난 조사 자료를 받지 못했어."])
+    else:
+        old = "  (오래된 자료)" if rs["old"] else ""
+        card = _bullets(title, f"{_md(rs['date'])} 조사 기준{old}", lines, rs["old"])
+    topic = ((saved or {}).get("deep") or {}).get("topic")
+    if not topic:
+        return card, None
+    return card, _bullets("오늘 깊게 본 쟁점", topic, [narr[f"deep_{i}"] for i in (1, 2, 3)])
+
+
 def _details(snap: dict, narr: dict, out_dir) -> list[str]:
     s = snap.get("soxl")
     sig = soxl.signals(snap["judgment"]["level"], s)
@@ -257,18 +284,7 @@ def _details(snap: dict, narr: dict, out_dir) -> list[str]:
     ):
         paths += [Gap(8), Text(tag, 30, col, "bold"), Text(narr[key], 32)]
 
-    rs = snap.get("ecc") or {"error": "missing"}
-    if rs.get("error"):
-        issues = _bullets(
-            "SOXL 조사에서 이어 보는 쟁점", "", ["오늘은 지난 조사 자료를 받지 못했어."]
-        )
-    else:
-        issues = _bullets(
-            "SOXL 조사에서 이어 보는 쟁점",
-            f"{_md(rs['date'])} 조사 기준" + ("  (오래된 자료)" if rs["old"] else ""),
-            [narr[f"issue_{i}"] for i in (1, 2, 3) if narr.get(f"issue_{i}")],
-            rs["old"],
-        )
+    issues, deep = _issues(snap, narr)
     an = snap["agentnews"]
     if an.get("error"):
         agent = _bullets("더 알아둘 것", "", ["오늘은 추가 뉴스를 받지 못했어."])
@@ -281,6 +297,7 @@ def _details(snap: dict, narr: dict, out_dir) -> list[str]:
     blocks = [
         Card(together, gap=4),
         Card(paths, gap=4),
+        deep,
         _soxl_card(s, narr["soxl_note"]),
         issues,
         agent,

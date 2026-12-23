@@ -99,9 +99,19 @@ def soxl(s: dict) -> list[str]:
     return out
 
 
+def day_move(h: dict) -> str:
+    """The one-day move and how often the past year went further the same way."""
+    word = "올랐어" if h["day_pct"] >= 0 else "내렸어"
+    text = f"하루에 {abs(h['day_pct']):.0f}% {word}."
+    if h["day_rarer_pct"] is not None:
+        more = "오른" if h["day_pct"] >= 0 else "내린"
+        text += f" 지난 1년 중 하루에 이보다 더 {more} 날은 {h['day_rarer_pct']}%였어."
+    return text
+
+
 def heat(h: dict) -> list[str]:
     """What the overheating check says, compared with SOXL's own past year."""
-    out = []
+    out = [day_move(h)]
     if h["rarer_pct"] is not None:
         side = "위로" if h["gap5_pct"] >= 0 else "아래로"
         out.append(

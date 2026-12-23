@@ -114,15 +114,15 @@ def build_chain(rows: dict[str, dict], spot: float, today: dt.date, asof: str = 
     return {"spot": spot, "asof": asof, "options": out, "dropped_strikes": dropped}
 
 
-def refresh_spx(snap: dict, spot: float, latest: dt.date) -> None:
-    """Move the S&P 500 card to the latest close when its own source is exactly one session behind
-    (otherwise the daily change would span several sessions, so the card keeps its older date).
-    The judgment's inputs are not touched."""
-    q = snap.get("quotes", {}).get("spx", {})
+def refresh_quote(snap: dict, key: str, last: float, latest: dt.date) -> None:
+    """Move an index card (``spx``, ``nasdaq``) to the latest close when its own source is exactly
+    one session behind (otherwise the daily change would span several sessions, so the card keeps
+    its older date). The judgment's inputs are not touched."""
+    q = snap.get("quotes", {}).get(key, {})
     if q.get("date") == uscal.last_session_for_report(latest).isoformat():
-        snap["quotes"]["spx"] = {
-            "last": spot,
-            "chg_pct": (spot / q["last"] - 1) * 100,
+        snap["quotes"][key] = {
+            "last": last,
+            "chg_pct": (last / q["last"] - 1) * 100,
             "date": latest.isoformat(),
         }
 
@@ -150,7 +150,7 @@ def apply_flip(snap: dict, flip: float | None, spot: float, live_spot: bool, aso
     """
     latest = uscal.last_session_for_report(dt.date.fromisoformat(snap["report_date"]))
     if live_spot:
-        refresh_spx(snap, spot, latest)
+        refresh_quote(snap, "spx", spot, latest)
     stale = dt.date.fromisoformat(snap["session"]) < latest
     if flip is None:
         snap["gamma"] = {"error": "no flip found"}
