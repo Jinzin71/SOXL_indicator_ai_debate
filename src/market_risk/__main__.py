@@ -114,6 +114,31 @@ def add_heat(snap: dict, bars_file: str | None = None, soxx_file: str | None = N
     snap["soxl_heat_error"] = "; ".join(errors) or None
 
 
+def add_nasdaq(snap: dict, close: float | None = None) -> None:
+    """Bring the Nasdaq card to the snapshot's session; FRED is a day late on a Korean morning.
+
+    ``close`` is a value typed in from a closing report, for when Yahoo does not answer. The card
+    keeps its older value and date when neither works.
+    """
+    from market_risk import clearstreet, heat
+
+    snap["nasdaq_error"] = None
+    session = snap["session"]
+    if snap["quotes"]["nasdaq"]["date"] >= session:
+        return
+    try:
+        if close is None:
+            bars = heat.download("%5EIXIC")
+            close = next((b["close"] for b in bars if b["date"] == session), None)
+            if close is None:
+                raise RuntimeError(f"Nasdaq daily bars do not reach {session}")
+        clearstreet.refresh_quote(snap, "nasdaq", close, dt.date.fromisoformat(session))
+        if snap["quotes"]["nasdaq"]["date"] != session:
+            raise RuntimeError("the card is more than one session behind")
+    except Exception as e:  # noqa: BLE001 (the card shows its own date)
+        snap["nasdaq_error"] = f"{type(e).__name__}: {str(e)[:200]}"
+
+
 def add_inputs(
     snap: dict,
     live_ref: str,
@@ -122,6 +147,7 @@ def add_inputs(
     ecc_dir=None,
     soxl_bars=None,
     soxx_bars=None,
+    nasdaq_close=None,
 ) -> None:
     """The other sources of the integrated card. A missing one is recorded, never fatal."""
     from market_risk import agentnews, ecc, macro, soxl
@@ -134,6 +160,7 @@ def add_inputs(
     except Exception as e:  # noqa: BLE001 (the card says the briefing is missing)
         snap["soxl_error"] = f"{type(e).__name__}: {str(e)[:200]}"
     add_heat(snap, soxl_bars, soxx_bars)
+    add_nasdaq(snap, nasdaq_close)
     ed = agentnews.edition(report, now)
     if "text" in ed:
         agentnews_out.parent.mkdir(parents=True, exist_ok=True)
@@ -175,6 +202,7 @@ def main(argv=None) -> int:
         "--soxl-bars", help='JSON list of {"date","close","volume"} if Yahoo is unreachable'
     )
     i.add_argument("--soxx-bars", help="the same list for SOXX")
+    i.add_argument("--nasdaq-close", type=float, help="Nasdaq Composite close of the session")
     r = sub.add_parser("render")
     r.add_argument("--snapshot", required=True)
     r.add_argument("--narrative", required=True)
@@ -216,7 +244,15 @@ def main(argv=None) -> int:
         print(NARRATIVE_GUIDE)
     elif a.cmd == "inputs":
         snap = _json(a.snapshot)
-        add_inputs(snap, a.live_ref, Path(a.agentnews_out), ecc_dir=a.ecc, soxl_bars=a.soxl_bars)
+        add_inputs(
+            snap,
+            a.live_ref,
+            Path(a.agentnews_out),
+            ecc_dir=a.ecc,
+            soxl_bars=a.soxl_bars,
+            soxx_bars=a.soxx_bars,
+            nasdaq_close=a.nasdaq_close,
+        )
         Path(a.snapshot).write_text(json.dumps(snap, ensure_ascii=False, indent=1), "utf-8")
         s = snap["soxl"] or {}
         print(s.get("message") or f"SOXL briefing missing: {snap['soxl_error']}")
@@ -224,6 +260,8 @@ def main(argv=None) -> int:
             print(f"\nSTALE: SOXL briefing is for {s['as_of']}, session is {snap['session']}")
         if snap.get("soxl_heat_error"):
             print(f"\nOVERHEATING CHECK MISSING: {snap['soxl_heat_error']}")
+        if snap.get("nasdaq_error"):
+            print(f"\nNASDAQ CLOSE STALE: {snap['nasdaq_error']}")
         if s.get("heat") or s.get("soxx"):
             found = {k: s[k] for k in ("heat", "soxx") if k in s}
             print(f"\nOverheating check: {json.dumps(found)}")

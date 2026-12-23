@@ -160,13 +160,30 @@ def test_overheating_page_comes_first_after_the_cover(tmp_path):
     snap = snapshot(soxl.compact(brief()) | {"closes": [], "stale": False})
     snap["soxl"]["heat"] = {
         "ma5": 40.14, "ma20": 37.77, "gap5_pct": 10.21, "gap20_pct": 17.14,
-        "rarer_pct": 15, "volume_ratio": 0.67,
+        "rarer_pct": 15, "volume_ratio": 0.67, "day_pct": -2.28, "day_rarer_pct": 31,
     }  # fmt: skip
     snap["soxl"]["soxx"] = {"close": 147.52, "ma200": 162.61, "gap_pct": -9.28}
     cover, details = integrated.draw(snap, NARR, tmp_path)
     assert cover == ["integrated.png"] and details[0] == "heat.png"
     assert integrated._summary(snap["soxl"]["heat"], snap["soxl"]["soxx"]) == (
         "짧게는 많이 올랐어. 긴 흐름(SOXX 200일)으로는 평균 아래야."
+    )
+
+
+def test_a_crash_day_is_not_called_calm(tmp_path):
+    h = {"ma5": 41.74, "ma20": 37.51, "gap5_pct": -8.61, "gap20_pct": 1.69, "rarer_pct": 21}
+    h |= {"volume_ratio": 0.89, "day_pct": -13.77, "day_rarer_pct": 9}  # the 2026-12-22 session
+
+    def tile(x):
+        return [i.s for i in integrated._heat_tile({"heat": x}, None).items if i]
+
+    assert tile(h)[1] == "하루 급락" and "하루에 14% 내렸어" in tile(h)[2]
+    assert tile(h | {"day_pct": -2.0, "day_rarer_pct": 31})[1] == "급등·급락 아님"
+    assert tile(h | {"rarer_pct": 10, "day_rarer_pct": 31})[1] == "단기 급락 상태"
+    up = h | {"day_pct": 19.3, "day_rarer_pct": 3}  # a jump while still under the 5-day average
+    assert tile(up)[1] == "하루 급등" and "5일 평균보다 9% 낮아" in tile(up)[2]
+    assert (
+        integrated._summary(h, None) == "하루 만에 크게 내렸어. 5일 평균으로는 평소 범위에 가까워."
     )
 
 
@@ -226,11 +243,42 @@ def test_spx_card_moves_only_across_one_session(date, moved):
     from market_risk import clearstreet
 
     snap = {"quotes": {"spx": {"last": 7301.33, "chg_pct": 1.46, "date": date}}}
-    clearstreet.refresh_spx(snap, 7349.16, dt.date(2026, 12, 21))
+    clearstreet.refresh_quote(snap, "spx", 7349.16, dt.date(2026, 12, 21))
     q = snap["quotes"]["spx"]
     assert (q["last"] == 7349.16) is moved
     if moved:
         assert q["date"] == "2026-12-21" and round(q["chg_pct"], 2) == 0.66
+
+
+def nasdaq_snapshot(date="2026-12-21"):
+    q = {"last": 25017.28, "chg_pct": 0.52, "date": date}
+    return {"session": "2026-12-22", "quotes": {"nasdaq": q}}
+
+
+def test_nasdaq_card_moves_to_the_session_close(monkeypatch):
+    from market_risk import heat
+
+    bars = [{"date": "2026-12-21", "close": 25017.28}, {"date": "2026-12-22", "close": 24745.98}]
+    monkeypatch.setattr(heat, "download", lambda symbol: bars)
+    snap = nasdaq_snapshot()
+    cli.add_nasdaq(snap)
+    q = snap["quotes"]["nasdaq"]
+    assert (q["last"], q["date"], round(q["chg_pct"], 2)) == (24745.98, "2026-12-22", -1.08)
+    assert snap["nasdaq_error"] is None
+
+
+def test_nasdaq_card_keeps_its_date_when_the_close_is_missing(monkeypatch):
+    from market_risk import heat
+
+    monkeypatch.setattr(heat, "download", lambda symbol: [{"date": "2026-12-21", "close": 1.0}])
+    snap = nasdaq_snapshot()
+    cli.add_nasdaq(snap)
+    assert snap["quotes"]["nasdaq"]["date"] == "2026-12-21" and "reach" in snap["nasdaq_error"]
+    cli.add_nasdaq(snap, 24745.98)  # typed in from a closing report
+    assert snap["quotes"]["nasdaq"]["date"] == "2026-12-22" and snap["nasdaq_error"] is None
+    old = nasdaq_snapshot("2026-12-18")  # the daily change would span two sessions
+    cli.add_nasdaq(old, 24745.98)
+    assert old["quotes"]["nasdaq"]["date"] == "2026-12-18" and old["nasdaq_error"]
 
 
 def test_send_follows_the_page_list(tmp_path, monkeypatch):

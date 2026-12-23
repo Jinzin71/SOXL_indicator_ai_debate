@@ -75,16 +75,19 @@ def _close_tile(s: dict | None, badge: str | None) -> Card:
 
 
 def _heat_tile(s: dict | None, badge: str | None) -> Card:
-    """The overheating check in one look: how far SOXL stands from its 5-day average."""
+    """The overheating check in one look: the day's move, then the 5-day average."""
     h = (s or {}).get("heat")
     if not h:
         return _tile("SOXL 과열 점검", "자료 없음", "가격 자료를 받지 못했어.", SUB, badge)
-    tag = heat.sharp(h)
-    value = f"{tag} 상태" if tag else "급등·급락 아님"
-    color = INK if not tag else UP if h["gap5_pct"] >= 0 else DOWN
+    day, tag = heat.day_sharp(h), heat.sharp(h)
+    value = day or (f"{tag} 상태" if tag else "급등·급락 아님")
+    lead = h["day_pct"] if day else h["gap5_pct"]
+    color = INK if not (day or tag) else UP if lead >= 0 else DOWN
     word = "높아" if h["gap5_pct"] >= 0 else "낮아"
     detail = f"5일 평균보다 {abs(h['gap5_pct']):.0f}% {word}."
-    if h["rarer_pct"] is not None:
+    if day:
+        detail = f"{explain.day_move(h)} {detail}"
+    elif h["rarer_pct"] is not None:
         detail += f" 지난 1년 중 이보다 더 벌어진 날은 {h['rarer_pct']}%였어."
     return _tile("SOXL 과열 점검", value, detail, color, badge)
 
@@ -153,7 +156,11 @@ def _summary(h: dict | None, x: dict | None) -> str:
     if h:
         tag = heat.sharp(h)
         move = {"단기 급등": "많이 올랐어", "단기 급락": "많이 내렸어"}.get(tag)
-        parts.append(f"짧게는 {move}." if move else "짧게는 평소 범위에 가까워.")
+        day = {"하루 급등": "크게 올랐어", "하루 급락": "크게 내렸어"}.get(heat.day_sharp(h))
+        if day:
+            parts.append(f"하루 만에 {day}.")
+        short = "5일 평균으로는" if day else "짧게는"
+        parts.append(f"{short} {move}." if move else f"{short} 평소 범위에 가까워.")
     if x:
         side = "위야" if x["gap_pct"] >= 0 else "아래야"
         parts.append(f"긴 흐름(SOXX 200일)으로는 평균 {side}.")

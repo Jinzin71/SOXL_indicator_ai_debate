@@ -25,6 +25,15 @@ def test_check_computes_averages_gap_and_volume():
     assert "위로 벌어진 날은 0%" in text and "0.50배" in text and "적게" in text
 
 
+def test_day_move_is_compared_with_its_own_past_year():
+    b = bars([10.0, 10.5] * 130 + [9.0])
+    h = heat.check(b, b[-1]["date"])
+    assert h["day_pct"] == -14.29 and h["day_rarer_pct"] == 0
+    assert heat.day_sharp(h) == "하루 급락"
+    assert heat.day_sharp(h | {"day_rarer_pct": 11}) is None
+    assert heat.day_sharp(h | {"day_rarer_pct": None}) is None
+
+
 def test_check_refuses_bars_that_do_not_match_the_brief():
     b = bars([10.0] * 30)
     with pytest.raises(RuntimeError, match="do not reach"):
