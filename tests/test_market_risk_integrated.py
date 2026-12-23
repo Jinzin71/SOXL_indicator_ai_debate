@@ -252,6 +252,66 @@ def test_album_is_one_message_with_one_caption(tmp_path, monkeypatch):
     assert sent["b"].count(b'"type": "photo"') == 3 and sent["b"].decode().count('"caption"') == 1
 
 
+def chat_ids_posted(monkeypatch, failing=()):
+    posted = []
+
+    def post(method, body, ctype, env=None):
+        chat = json.loads(body)["chat_id"]
+        posted.append(chat)
+        if chat in failing:
+            raise RuntimeError("Telegram sendMessage HTTP 400: Bad Request: chat not found")
+        return {"ok": True}
+
+    monkeypatch.setattr(telegram, "_post", post)
+    return posted
+
+
+def chat_env(ids):
+    return {"TELEGRAM_BOT_TOKEN": "t", "TELEGRAM_CHAT_ID": ids}
+
+
+@pytest.mark.parametrize(
+    "ids, sent", [("11", ["11"]), ("11,22", ["11", "22"]), (" 11 , -22,,11, ", ["11", "-22"])]
+)
+def test_every_comma_separated_chat_gets_the_message(monkeypatch, ids, sent):
+    posted = chat_ids_posted(monkeypatch)
+    telegram.send_message("x", chat_env(ids))
+    assert posted == sent
+
+
+def test_album_goes_to_every_chat(tmp_path, monkeypatch):
+    bodies = []
+    monkeypatch.setattr(
+        telegram, "_post", lambda m, body, ctype, env=None: bodies.append(body) or {"ok": True}
+    )
+    p = tmp_path / "a.png"
+    p.write_bytes(b"x")
+    telegram.send_album([p, p], "요약", chat_env("11,22"))
+    assert [b'name="chat_id"\r\n\r\n11' in b for b in bodies] == [True, False]
+    assert b'name="chat_id"\r\n\r\n22' in bodies[1]
+
+
+def test_one_bad_chat_does_not_block_the_others(monkeypatch, capsys):
+    posted = chat_ids_posted(monkeypatch, failing={"111"})
+    telegram.send_message("x", chat_env("111,222"))
+    assert posted == ["111", "222"]
+    err = capsys.readouterr().err
+    assert "recipient 1 of 2" in err and "111" not in err
+
+
+@pytest.mark.parametrize("ids", ["11", "11,22"])
+def test_send_raises_when_nobody_got_it(monkeypatch, ids):
+    chat_ids_posted(monkeypatch, failing={"11", "22"})
+    with pytest.raises(RuntimeError, match="chat not found"):
+        telegram.send_message("x", chat_env(ids))
+
+
+@pytest.mark.parametrize("ids", ["", " , "])
+def test_send_needs_a_chat_id(ids):
+    with pytest.raises(RuntimeError, match="not set"):
+        telegram.send_message("x", chat_env(ids))
+
+
 @pytest.mark.parametrize(
     "date, moved", [("2026-12-18", True), ("2026-12-17", False), ("2026-12-21", False)]
 )

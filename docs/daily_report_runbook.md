@@ -37,7 +37,8 @@ export PYTHONPATH=src
 - `SKIP` (exit code 3): the previous US day was a weekend or NYSE holiday. Send nothing, commit
   nothing, end with one Korean line saying so.
 - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `FRED_API_KEY` must be set. Without the Telegram ones,
-  stop and say so.
+  stop and say so. `TELEGRAM_CHAT_ID` may list several ids separated by commas; all of them get
+  the same messages. Never write an id into the repository or a summary.
 
 ## 2. Market data
 
@@ -169,6 +170,9 @@ its date. On a day with a deep look, `deep_1..3` sum it up.
 Look at every PNG listed in `/tmp/mr/out/pages.json` before sending. `TextTooWide` names a cover
 line that is too long and about how many characters fit: shorten it and render again. The caption is written by
 `render` (`caption.txt`).
+
+A `WARNING: recipient N of M did not get it` line means the others did: do not send again, and name
+the position and the reason in the final summary.
 
 ## 8. Save the history and the questions
 
