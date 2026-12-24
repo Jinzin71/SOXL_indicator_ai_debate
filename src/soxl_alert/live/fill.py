@@ -68,10 +68,10 @@ def null_rows(payload: bytes) -> list[dict]:
     return out
 
 
-def url_range(symbol: str, host: str) -> str:
+def url_range(symbol: str, host: str, span: str = "5d") -> str:
     q = urllib.parse.urlencode(
         {
-            "range": "5d",
+            "range": span,
             "interval": "1d",
             "includeAdjustedClose": "true",
             "events": "div|split",
@@ -109,7 +109,7 @@ def events_on(payload: bytes, day: dt.date) -> list[str]:
 
 
 def from_range(payload: bytes, day: dt.date) -> dict | None:
-    """The complete daily row for ``day`` from a range=5d response (adjusted as the main fetch)."""
+    """The complete daily row for ``day`` from a range response (adjusted as the main fetch)."""
     from soxl_alert.live.data import parse_chart
 
     df = parse_chart(payload)
@@ -250,3 +250,26 @@ def fill(symbol, day, prev: pd.Series, host, get_with_retry, get, sleep=time.sle
     if row is None:
         return None, record
     return row, record | {"source": "intraday_rebuild", "values": row}
+
+
+def fill_past(symbol, df: pd.DataFrame, days: list, host, get_with_retry, get, sleep=time.sleep):
+    """``df`` with the rows of earlier sessions that the main response left out, taken from a
+    range response (record 30 addendum 3), and ``{date: source}``. No intraday rebuild: its
+    checks need the response's regularMarketTime to be that day. A failed request fills nothing."""
+    filled, left = {}, list(days)
+    for span in ("5d", "1mo"):
+        if not left:
+            break
+        try:
+            payload = get_with_retry(url_range(symbol, host, span), get, sleep)
+            rows = {day: from_range(payload, day) for day in left}
+        except (OSError, ValueError, KeyError, RuntimeError):
+            continue
+        for day, row in rows.items():
+            if row is None:
+                continue
+            add = pd.DataFrame([row], index=pd.DatetimeIndex([pd.Timestamp(day)], name="date"))
+            df = pd.concat([df, add[df.columns]]).sort_index()
+            filled[str(day)] = f"range_{span}"
+            left.remove(day)
+    return df, filled

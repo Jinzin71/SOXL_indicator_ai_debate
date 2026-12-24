@@ -46,6 +46,9 @@ WARMUP_BARS = 130
 HISTORY_SESSIONS = 1200
 assert HISTORY_SESSIONS >= RECENT_ROWS + 1 + RANK_BARS + WARMUP_BARS
 OVERLAP_TOLERANCE = 0.005  # relative, on the as-traded close
+# Earlier sessions checked for a row that is not there (record 30 addendum 3): the window the
+# QQQ bear alert needs complete (bear_alert.LOOKBACK).
+GAP_SESSIONS = 65
 RETRIES = 3  # on HTTP 429 or 5xx only, exponential wait 2, 4, 8 s (decision record 24-5)
 # Same public chart API on two hosts (decision record 30): the first fetch uses query1; when the
 # expected session's bar is missing, refetches wait 30, 60, 120 s and use query2.
@@ -141,6 +144,13 @@ def last_final_session(now_utc: dt.datetime) -> dt.date:
     return cal.last_session_on_or_before(day - dt.timedelta(days=1))
 
 
+def past_gaps(df: pd.DataFrame, last: dt.date) -> list[dt.date]:
+    """Sessions before ``last``, within the last GAP_SESSIONS, that have no row in ``df``."""
+    window = cal.sessions(last - dt.timedelta(days=130), last)[-GAP_SESSIONS:-1]
+    have = set(df.index.normalize())
+    return [d.date() for d in window if d not in have and d >= df.index[0]]
+
+
 def fetch(
     root: Path, now_utc: dt.datetime, get=http_get, sleep=time.sleep, host: str = HOSTS[0]
 ) -> dict:
@@ -169,6 +179,7 @@ def fetch(
             if row is not None:
                 add = pd.DataFrame([row], index=pd.DatetimeIndex([pd.Timestamp(last)], name="date"))
                 df = pd.concat([df, add[df.columns]]).sort_index()
+        df, gap_fills = FL.fill_past(sym, df, past_gaps(df, last), host, get_with_retry, get, sleep)
         path = d / f"{key}.csv"
         data = df.to_csv(float_format="%.6f", date_format="%Y-%m-%d").encode()
         path.write_bytes(data)
@@ -187,6 +198,8 @@ def fetch(
             "null_rows": nulls[-3:],
             "null_expected": null_expected,
             "filled": filled,
+            "gap_fills": gap_fills,
+            "gaps": [str(g) for g in past_gaps(df, last)],
         }
     manifest = {"role": "live", "last_final_session": str(last), "files": entries}
     (Path(root) / MANIFEST).write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
@@ -220,6 +233,7 @@ def ticker_status(manifest: dict, expected: dt.date) -> dict[str, dict]:
         out[e["symbol"]] = {
             "last": e["last"],
             "has_expected": has,
+            "gaps": e.get("gaps", []),
             "row_state": state,
             "null_columns": (null or {}).get("null_columns"),
             "filled_source": source,
@@ -252,6 +266,8 @@ def describe(status: dict[str, dict]) -> str:
             refused = [t.get("refused") for t in (st.get("fill_tried") or []) if t.get("refused")]
             if refused:
                 mark += f", 보완 거부: {refused[-1]}"
+        if st.get("gaps"):
+            mark += f", 지난 거래일 누락 {','.join(st['gaps'])}"
         parts.append(
             f"{sym} 마지막 {st['last']} ({mark}, 행 {st['rows']}, "
             f"regularMarketTime {st['regular_market_time']})"

@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from soxl_alert.alerting import engine as EN
+from soxl_alert.data import calendar as cal
 from soxl_alert.features.build import build_features
 from soxl_alert.indicators.suite import chart_indicators
 from soxl_alert.live import guard
@@ -77,9 +78,11 @@ def facts(cfg: dict, frames: dict, as_of, alert_out: dict) -> dict:
     ind = chart_indicators(soxl, cfg["indicators"]["chart"], cfg["indicators"]["warmup_sessions"])
     row, prev = ind.iloc[-1], ind.iloc[-2]
     c = soxl["close"]
+    # no one-day change across a session without a row (record 30 addendum 3)
+    one_day = len(cal.sessions(c.index[-2].date(), as_ts.date())) == 2
     tech = {
         "close": _r(c.iloc[-1], 2),
-        "change_pct_1d": _r((c.iloc[-1] / c.iloc[-2] - 1) * 100, 2),
+        "change_pct_1d": _r((c.iloc[-1] / c.iloc[-2] - 1) * 100, 2) if one_day else None,
         "e_upper": _r(row["e_upper"], 2),
         "e_center": _r(row["e_center"], 2),
         "e_lower": _r(row["e_lower"], 2),
