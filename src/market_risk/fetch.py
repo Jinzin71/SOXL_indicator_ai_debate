@@ -1,7 +1,8 @@
 """Live inputs from public endpoints (no API keys).
 
-- FRED: Nasdaq Composite, S&P 500, WTI spot, 10y Treasury yield (published with a lag of about
-  a day; WTI several days). Yahoo was dropped after it answered 429 to the cloud runner.
+- FRED: Nasdaq Composite, S&P 500, 10y Treasury yield (published with a lag of about a day).
+- WTI: Yahoo front-month futures (CL=F) daily closes; the FRED spot price, which lags several
+  days, only when Yahoo cannot be read or is older.
 - Cboe VIX daily history CSV (FRED VIXCLS as fallback).
 - FRED graph CSV: ICE BofA US High Yield OAS, total and by rating (BB, B, CCC & lower), in %.
 - Cboe futures daily settlement CSV: monthly VX futures (term structure).
@@ -18,6 +19,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from zoneinfo import ZoneInfo
 
 USER_AGENT = "market-risk-check/1.0 (personal daily report; GitHub Actions)"
 TIMEOUT_S = 30
@@ -44,6 +46,9 @@ OAS = {
     "b": "BAMLH0A2HYB",
     "ccc": "BAMLH0A3HYC",
 }
+WTI_FUTURES = "https://{host}.finance.yahoo.com/v8/finance/chart/CL=F?range=3mo&interval=1d"
+NEW_YORK = ZoneInfo("America/New_York")
+GLOBEX_CLOSE, GLOBEX_OPEN = dt.time(17), dt.time(18)  # CME crude, New York time
 MONTHLY_VX = re.compile(r"^VX/([FGHJKMNQUVXZ])(\d)$")
 
 
@@ -146,6 +151,49 @@ def series(key: str, start: dt.date, get=http_get) -> tuple[list[tuple[dt.date, 
     if cboe and (not fred or cboe[-1][0] >= fred[-1][0]):
         return cboe, "Cboe"
     return fred, "FRED"
+
+
+def parse_wti_futures(payload: bytes, now: dt.datetime) -> list[tuple[dt.date, float]]:
+    """Closes of finished trade dates only.
+
+    Daily rows are stamped at New York midnight; the running session is one extra row stamped
+    with its last trade, which after 18:00 already belongs to the next trade date.
+    """
+    res = json.loads(payload)["chart"]["result"][0]
+    local = now.astimezone(NEW_YORK)
+    done = local.date() if local.time() >= GLOBEX_CLOSE else local.date() - dt.timedelta(days=1)
+    out: dict[dt.date, float] = {}
+    closes = res["indicators"]["quote"][0]["close"]
+    for stamp, close in zip(res["timestamp"], closes, strict=True):
+        at = dt.datetime.fromtimestamp(stamp, NEW_YORK)
+        day = at.date() + dt.timedelta(days=at.time() >= GLOBEX_OPEN)
+        if close is not None and day <= done:
+            out[day] = float(close)  # a later row of the same trade date is its newer value
+    return sorted(out.items())
+
+
+def wti_series(
+    start: dt.date, now: dt.datetime, get=http_get
+) -> tuple[list[tuple[dt.date, float]], str]:
+    """WTI closes: front-month futures, else (or when those are older) the FRED spot price."""
+    futures: list[tuple[dt.date, float]] = []
+    for host in ("query1", "query2"):
+        try:
+            raw = get(WTI_FUTURES.format(host=host))
+            futures = [x for x in parse_wti_futures(raw, now) if x[0] >= start]
+        except Exception:  # noqa: BLE001 (the other host, then FRED)
+            continue
+        if len(futures) >= 2:
+            break
+    try:
+        spot = fred_series(QUOTES["wti"], start, get)
+    except RuntimeError:
+        if len(futures) >= 2:
+            return futures, "Yahoo"
+        raise
+    if len(futures) >= 2 and (not spot or futures[-1][0] >= spot[-1][0]):
+        return futures, "Yahoo"
+    return spot, "FRED"
 
 
 def fred_oas(start: dt.date, get=http_get) -> dict[str, list[tuple[dt.date, float]]]:

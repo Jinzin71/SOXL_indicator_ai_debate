@@ -97,6 +97,55 @@ def test_build_end_to_end_offline():
     assert snap["quotes"]["spx"]["date"] == days[-2].isoformat()
 
 
+def _chart(rows):
+    ny = fetch.NEW_YORK
+    return json.dumps(
+        {
+            "chart": {
+                "result": [
+                    {
+                        "timestamp": [
+                            int(dt.datetime(2026, 12, d, h, m, tzinfo=ny).timestamp())
+                            for d, h, m, _ in rows
+                        ],
+                        "indicators": {"quote": [{"close": [c for *_, c in rows]}]},
+                    }
+                ]
+            }
+        }
+    ).encode()
+
+
+WTI_ROWS = [(21, 0, 0, 81.94), (22, 0, 0, 84.34), (23, 0, 0, 81.29), (23, 20, 43, 81.38)]
+
+
+def test_wti_futures_drops_the_running_session():
+    now = dt.datetime(2026, 12, 24, 0, 47, tzinfo=dt.UTC)  # 19:47 New York on the 23rd
+    got = fetch.parse_wti_futures(_chart(WTI_ROWS), now)
+    assert got[-2:] == [(dt.date(2026, 12, 22), 84.34), (dt.date(2026, 12, 23), 81.29)]
+    midday = dt.datetime(2026, 12, 23, 17, 0, tzinfo=dt.UTC)  # the 23rd is still trading
+    assert fetch.parse_wti_futures(_chart(WTI_ROWS[:3]), midday)[-1][0] == dt.date(2026, 12, 22)
+
+
+def test_wti_series_prefers_futures_and_falls_back_to_spot():
+    now = dt.datetime(2026, 12, 24, 0, 47, tzinfo=dt.UTC)
+    spot = b"observation_date,DCOILWTICO\n2026-12-14,77.0\n2026-12-15,76.0\n"
+
+    def get(url):
+        return spot if "fred" in url else _chart(WTI_ROWS)
+
+    def yahoo_down(url):
+        if "fred" in url:
+            return spot
+        raise OSError("429")
+
+    start = dt.date(2026, 12, 1)
+    series, source = fetch.wti_series(start, now, get=get)
+    assert (source, series[-1]) == ("Yahoo", (dt.date(2026, 12, 23), 81.29))
+    series, source = fetch.wti_series(start, now, get=yahoo_down)
+    assert (source, series[-1]) == ("FRED", (dt.date(2026, 12, 15), 76.0))
+
+
 def test_parse_vx_page():
     html = (
         b"<h3>Settlement Prices for 2026-12-18</h3><table><tr><td>VX51/Z6 - 2026-12-23</td>"
