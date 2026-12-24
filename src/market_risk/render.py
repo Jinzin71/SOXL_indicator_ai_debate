@@ -74,13 +74,15 @@ def meaning(lines: list[str]) -> Card:
 
 def _quote(name: str, value: str, chg: float, unit: str, date: str, session: str) -> Card:
     move, col = _move(chg, ".2f", unit)
-    stale = date and date != session
+    stale = date and date < session
+    ahead = date and date > session  # WTI can be a day past the index session
     return Card(
         [
             Text(name, 30, SUB, "bold"),
             Text(value, 50, SUB if stale else INK, "bold"),
             Text(move, 34, col, "bold"),
             Badge(f"{_md(date)} 값 · 오늘 아님") if stale else None,
+            Badge(f"{_md(date)} 값") if ahead else None,
         ]
     )
 

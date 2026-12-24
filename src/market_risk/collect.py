@@ -67,7 +67,10 @@ def build(
     start = report - dt.timedelta(days=200)
     series, sources = {}, {}
     for k in fetch.QUOTES:
-        series[k], sources[k] = fetch.series(k, start, get=get)
+        if k == "wti":
+            series[k], sources[k] = fetch.wti_series(start, now_utc, get=get)
+        else:
+            series[k], sources[k] = fetch.series(k, start, get=get)
     spx = series["spx"]
     # FRED posts the S&P 500 about a day after Nasdaq and VIX: the session is the latest close
     # among them, and a card whose own date is older says so.
