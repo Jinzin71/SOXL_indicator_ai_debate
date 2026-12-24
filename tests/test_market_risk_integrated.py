@@ -363,3 +363,9 @@ def test_send_follows_the_page_list(tmp_path, monkeypatch):
     (tmp_path / "pages.json").write_text('["integrated.png", "daily.png"]', "utf-8")
     assert cli.main(["send", "--out", str(tmp_path)]) == 0
     assert sent == [[tmp_path / "integrated.png", tmp_path / "daily.png"]]
+
+
+def test_a_missing_one_day_change_is_said_not_shown_as_a_number():
+    from market_risk import integrated
+
+    assert integrated._move(None, ".2f", "%")[0] == "전일 대비 확인 불가"

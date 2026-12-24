@@ -101,6 +101,7 @@ def build(
         item("스토캐스틱 %K", t.get("sto_k")),
         item("스토캐스틱 %D", t.get("sto_d")),
     ]
+    technical = [x for x in technical if x["name"] != "전일 대비" or x["value"] is not None]
     if arith:
         from soxl_alert.live.ma20 import llm_item
 

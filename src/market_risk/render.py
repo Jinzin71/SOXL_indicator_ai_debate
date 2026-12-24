@@ -40,8 +40,10 @@ def _sign(v: float, fmt: str) -> str:
     return ("+" if v > 0 else "−" if v < 0 else "±") + format(abs(v), fmt)
 
 
-def _move(v: float, fmt: str, unit: str) -> tuple[str, str]:
+def _move(v: float | None, fmt: str, unit: str) -> tuple[str, str]:
     """ "▲ 0.66%" in red, "▼ 0.15%p" in blue."""
+    if v is None:  # the SOXL briefing had no row for the session before
+        return "전일 대비 확인 불가", SUB
     body = format(abs(v), fmt) + unit
     if float(format(abs(v), fmt)) == 0:
         return f"보합 {body}", SUB

@@ -229,10 +229,9 @@ def message(
         o.append(BA.REBOUND_LINE)
     t = (facts or {}).get("technical") or {}
     if t:
-        o.append(
-            f"종가 {_f2(t['close'])} ({t['change_pct_1d']:+.2f}%) | "
-            f"E밴드 {_f2(t['e_lower'])}~{_f2(t['e_upper'])}"
-        )
+        chg = t["change_pct_1d"]
+        chg = "전일 대비 확인 불가" if chg is None else f"{chg:+.2f}%"
+        o.append(f"종가 {_f2(t['close'])} ({chg}) | E밴드 {_f2(t['e_lower'])}~{_f2(t['e_upper'])}")
         o.append(
             f"RSI {_f2(t['rsi'])} / Signal {_f2(t['rsi_signal'])} | "
             f"Sto %K {_f2(t['sto_k'])} / %D {_f2(t['sto_d'])}"
@@ -294,10 +293,11 @@ def run(
             attempts = []
             if fetch:  # refetch while the expected session's bar is missing (record 30)
                 kw = {"get": getter} | ({"sleep": sleep} if sleep else {})
+                complete = None  # files of the last fetch that had every expected bar
                 for i in range(1 + len(D.REFETCH_WAITS)):
                     if i:
                         wait = D.REFETCH_WAITS[i - 1]
-                        say(f"막대 없음: {wait}초 뒤 다시 가져온다 ({D.HOSTS[1]})")
+                        say(f"막대 없음·누락: {wait}초 뒤 다시 가져온다 ({D.HOSTS[1]})")
                         (sleep or time.sleep)(wait)
                     host = D.HOSTS[0] if i == 0 else D.HOSTS[1]
                     m = D.fetch(root, now_utc, host=host, **kw)
@@ -305,7 +305,14 @@ def run(
                     attempts.append({"attempt": i + 1, "host": host, "tickers": st})
                     say(f"Yahoo 시도 {i + 1} ({host}): {D.describe(st)}")
                     if all(x["has_expected"] for x in st.values()):
-                        break
+                        if not any(x["gaps"] for x in st.values()):
+                            break
+                        complete = _live_files(root)
+                else:
+                    # fetched again for a past gap, and the last answer lost today's bar
+                    if complete and not all(x["has_expected"] for x in st.values()):
+                        for path, data in complete.items():
+                            path.write_bytes(data)
             frames, manifest = D.load(root)
             status = D.ticker_status(manifest, expected)
             ref = json.loads((root / D.REFERENCE).read_text(encoding="utf-8"))
@@ -350,6 +357,7 @@ def run(
                     "sent": False,
                 }
             alert = quant.alert(root, cfg, frames, as_of)
+            alert["warnings"] += gap_warnings(status)
             h = alert["horizons"]["3d"]
             stage_before = h.get("status")
             alert["t7_barrier"] = quant.barrier(frames["soxl"], scenarios, as_of)
@@ -483,6 +491,28 @@ def run(
         err = secrets.safe(e, env)
         write({"kind": "error", "date": str(now_utc.date()), "error": str(err)[:500]})
         raise err from None
+
+
+def _live_files(root: Path) -> dict[Path, bytes]:
+    """The fetched files and their manifest, to put back as they were."""
+    paths = [*(root / D.LIVE_DIR).glob("*.csv"), root / D.MANIFEST]
+    return {p: p.read_bytes() for p in paths}
+
+
+def gap_warnings(status: dict) -> list[str]:
+    """One line per past session still without a price after every fetch (record 30 add. 3)."""
+    days: dict[str, list[str]] = {}
+    for sym, st in status.items():
+        for day in st["gaps"]:
+            days.setdefault(day, []).append(sym)
+    return [
+        f"{_md(day)} 가격 누락 ({', '.join(syms)}): 지표와 국면은 그날을 뺀 값"
+        for day, syms in sorted(days.items())
+    ]
+
+
+def _md(day: str) -> str:
+    return f"{day[5:7]}/{day[8:10]}"
 
 
 def debate_for(llm_in: dict):
