@@ -1,0 +1,112 @@
+{
+ "date": "2026-12-24",
+ "searched": {
+  "regulation": "수출통제 법안은 서명 전. 대통령이 거부 가능성을 내비침. 중국의 희토류 맞대응 검토를 새 쟁점으로 추가",
+  "companies": "이란 드론에서 엔비디아 칩이 나왔다는 보도, 엔비디아 주가는 4.36% 반등",
+  "ai_spending": "오라클의 데이터센터 임대 약정이 2,630억 달러 더 늘었다는 보도",
+  "supply": "DDR5 현물 가격이 고정 계약가 아래로 내려감, 장기 공급 계약은 7년으로 늘리는 중이라는 보도",
+  "rates": "11월 근원 PCE 3.4%로 약 3년 만에 최고, 10년물 5.03%",
+  "geopolitics": "이란 군사 행동 계획이 당장 없다는 발언에 유가 3% 넘게 하락. 대만 증시는 12/23 급락",
+  "flows": "한국 개인이 12월 들어 SOXL 순매도로 전환. 상품 분할·병합 새 발표는 못 찾음",
+  "open": "미중 무역 휴전 6개월 연장 발표. 그 밖의 새 쟁점 없음"
+ },
+ "deep": null,
+ "issues": [
+  {
+   "id": "chip-export-bill",
+   "title": "중국 반도체 수출통제 법안",
+   "beat": "regulation",
+   "importance": "high",
+   "status": "open",
+   "latest": "대통령이 법안이 대규모 무역전쟁을 부를 수 있다며 거부 가능성을 내비침. 서명 여부는 미정",
+   "latest_date": "2026-12-23",
+   "source": "https://stockanalysis.com/news/trump-chip-export-bill-trade-war-veto/",
+   "next": "1/1 서명·거부 시한, 1/3 새 의회의 재추진",
+   "opened": "2026-12-23"
+  },
+  {
+   "id": "china-rare-earth",
+   "title": "중국의 희토류 맞대응",
+   "beat": "regulation",
+   "importance": "normal",
+   "status": "open",
+   "latest": "중국이 희토류 수출 금지와 희토류가 든 반도체 장비 통제를 검토한다는 보도. 결정된 것은 없고 미중 무역 휴전은 7/10까지 연장",
+   "latest_date": "2026-12-23",
+   "source": "https://www.ctol.digital/news/us-china-ai-chip-rare-earth-ban-asml-nvidia-export-controls-2027/",
+   "next": "1/10 희토류 통제 유예 만료, 법안 서명 여부",
+   "opened": "2026-12-24"
+  },
+  {
+   "id": "nvidia-probes",
+   "title": "엔비디아 조사와 신용등급",
+   "beat": "companies",
+   "importance": "high",
+   "status": "open",
+   "latest": "미군을 공격한 이란 드론에서 엔비디아 소형 AI 칩이 나왔다는 보도. 회사는 군사적 전용에 반대한다고 밝힘",
+   "latest_date": "2026-12-23",
+   "source": "https://www.yahoo.com/news/us/articles/ny-times-nvidia-chips-found-031646280.html",
+   "next": "증권당국·법무부·상무부 조사 결과와 벌금 규모",
+   "opened": "2026-12-14"
+  },
+  {
+   "id": "memory-peak",
+   "title": "메모리 가격이 정점인가",
+   "beat": "supply",
+   "importance": "normal",
+   "status": "open",
+   "latest": "DDR5 16Gb 현물 가격이 50.83달러로 10월 말 고점보다 17.3% 낮고 11월 계약가 51달러도 밑돎. 계약가는 유지 중",
+   "latest_date": "2026-12-22",
+   "source": "https://en.sedaily.com/business/2026/12/22/ddr5-spot-prices-slide-17-percent-in-two-months-falling",
+   "next": "새 계약 가격과 삼성전자·SK하이닉스 실적",
+   "opened": "2026-12-23"
+  },
+  {
+   "id": "ai-debt",
+   "title": "AI 투자금을 빚으로 감당할 수 있나",
+   "beat": "ai_spending",
+   "importance": "high",
+   "status": "open",
+   "latest": "오라클이 데이터센터 등에 2,630억 달러의 임대 약정을 추가했다는 보도. 회사는 2030 회계연도까지 자금을 확보했다고 밝힘",
+   "latest_date": "2026-12-22",
+   "source": "https://business-standard.com/world-news/oracle-263-billion-ai-investment-debt-execution-risks-larry-ellison-126122200307_1.html",
+   "next": "대형 고객의 투자 계획 변경과 추가 차입",
+   "opened": "2026-12-14"
+  },
+  {
+   "id": "fed-hikes",
+   "title": "연준의 추가 금리 인상",
+   "beat": "rates",
+   "importance": "normal",
+   "status": "open",
+   "latest": "11월 근원 PCE가 1년 전보다 3.4% 올라 약 3년 만에 최고. 10년물 5.03%, 1월 인상 확률 약 83~85%",
+   "latest_date": "2026-12-23",
+   "source": "https://eurasiabusinessnews.com/2026/12/24/stock-market-today-december-23-2026-wall-street-edges-higher-as-trump-casts-doubt-on-chip-bill/",
+   "next": "12/30 연준 회의록, 1/26~27 연준 회의",
+   "opened": "2026-12-14"
+  },
+  {
+   "id": "hormuz-oil",
+   "title": "호르무즈 해협과 유가",
+   "beat": "geopolitics",
+   "importance": "normal",
+   "status": "open",
+   "latest": "이란에 대한 군사 행동 계획이 당장 없다는 대통령 발언에 WTI가 3.62% 내린 81.29달러. 선박 공격은 이어짐",
+   "latest_date": "2026-12-23",
+   "source": "https://gvwire.com/2026/12/23/oil-prices-settle-3-lower-after-trump-rules-out-immediate-military-action-against-iran/",
+   "next": "공격 확산 여부와 유가의 물가 영향",
+   "opened": "2026-12-23"
+  },
+  {
+   "id": "leverage-decay",
+   "title": "SOXL 3배 구조의 손실 누적",
+   "beat": "flows",
+   "importance": "normal",
+   "status": "open",
+   "latest": "한국 개인이 12/1~12/21 SOXL을 약 3억 6,800만 달러 순매도. 7~11월에는 약 76억 달러 순매수였음",
+   "latest_date": "2026-12-23",
+   "source": "https://www.mt.co.kr/en/stock/2026/12/23/2026122313470151691",
+   "next": "하루 변동 폭이 줄어드는지, 상품 분할·병합 발표",
+   "opened": "2026-12-14"
+  }
+ ]
+}
