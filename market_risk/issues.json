@@ -1,14 +1,14 @@
 {
- "date": "2026-12-24",
+ "date": "2026-12-25",
  "searched": {
-  "regulation": "수출통제 법안은 서명 전. 대통령이 거부 가능성을 내비침. 중국의 희토류 맞대응 검토를 새 쟁점으로 추가",
-  "companies": "이란 드론에서 엔비디아 칩이 나왔다는 보도, 엔비디아 주가는 4.36% 반등",
-  "ai_spending": "오라클의 데이터센터 임대 약정이 2,630억 달러 더 늘었다는 보도",
-  "supply": "DDR5 현물 가격이 고정 계약가 아래로 내려감, 장기 공급 계약은 7년으로 늘리는 중이라는 보도",
-  "rates": "11월 근원 PCE 3.4%로 약 3년 만에 최고, 10년물 5.03%",
-  "geopolitics": "이란 군사 행동 계획이 당장 없다는 발언에 유가 3% 넘게 하락. 대만 증시는 12/23 급락",
-  "flows": "한국 개인이 12월 들어 SOXL 순매도로 전환. 상품 분할·병합 새 발표는 못 찾음",
-  "open": "미중 무역 휴전 6개월 연장 발표. 그 밖의 새 쟁점 없음"
+  "regulation": "대통령이 수출통제 법안에 서명하겠다고 밝힘, 아직 서명 전. 중국은 맞대응 경고. 기존 쟁점의 진전이고 새 쟁점 없음",
+  "companies": "싱가포르가 메가스피드를 12/28 기소 예정(기존 엔비디아 조사 쟁점에 반영). 엔비디아 +0.72%, AMD -1.34%, 마벨 -2.4%. 새 쟁점 없음",
+  "ai_spending": "데이터센터 채권의 고위험 비중 집계와 엔비디아가 투자한 엔스케일의 공사 중단 후속 보도. 기존 빚 부담 쟁점에 포함, 새 쟁점 없음",
+  "supply": "서버용 DDR5 현물 가격 하락과 삼성전자 내년 이익 전망 보도. 기존 메모리 쟁점에 반영, 새 쟁점 없음",
+  "rates": "10년물 5.04%, 1월 인상 확률 약 85%, 회의록 공개는 12/30(미국시간). 새 쟁점 없음",
+  "geopolitics": "유가는 보합, 유조선 공격 신고 이어짐. 대만 증시는 12/24 2.06% 반등. 새 쟁점 없음",
+  "flows": "SOXL 자금 흐름이나 상품 분할·병합의 새 소식은 못 찾음",
+  "open": "미중 무역 휴전 연장으로 증시는 올랐지만 반도체 지수만 0.90% 하락. 원인은 수출통제 법안으로 기존 쟁점, 새 쟁점 없음"
  },
  "deep": null,
  "issues": [
@@ -18,10 +18,10 @@
    "beat": "regulation",
    "importance": "high",
    "status": "open",
-   "latest": "대통령이 법안이 대규모 무역전쟁을 부를 수 있다며 거부 가능성을 내비침. 서명 여부는 미정",
-   "latest_date": "2026-12-23",
-   "source": "https://stockanalysis.com/news/trump-chip-export-bill-trade-war-veto/",
-   "next": "1/1 서명·거부 시한, 1/3 새 의회의 재추진",
+   "latest": "대통령이 거부권을 쓰지 않고 서명하겠다고 밝힘. 12/24 법안이 전달됐고 서명 완료 보도는 아직 없음. 최첨단 AI 칩의 중국 기업 수출 허가를 금지하고 동맹국에도 장비 통제를 압박하는 내용",
+   "latest_date": "2026-12-24",
+   "source": "https://www.yahoo.com/news/politics/articles/trump-says-hell-sign-chip-002012140.html",
+   "next": "1/1 시한 전 실제 서명, 이후 상무부 시행 규칙과 동맹국의 장비 통제 동참",
    "opened": "2026-12-23"
   },
   {
@@ -30,10 +30,10 @@
    "beat": "regulation",
    "importance": "normal",
    "status": "open",
-   "latest": "중국이 희토류 수출 금지와 희토류가 든 반도체 장비 통제를 검토한다는 보도. 결정된 것은 없고 미중 무역 휴전은 7/10까지 연장",
-   "latest_date": "2026-12-23",
-   "source": "https://www.ctol.digital/news/us-china-ai-chip-rare-earth-ban-asml-nvidia-export-controls-2027/",
-   "next": "1/10 희토류 통제 유예 만료, 법안 서명 여부",
+   "latest": "중국이 법안이 시행되면 단호한 맞대응을 하겠다고 경고. 연장된 무역 휴전에는 수출통제가 들어 있지 않다고 미국 당국자가 설명",
+   "latest_date": "2026-12-24",
+   "source": "https://arabnews.com/world/trump-to-sign-bill-restricting-chinas-access-to-ai-chips-beijing-warns-of-countermeasures-3017718",
+   "next": "법안 서명 뒤 중국의 발표, 1/10 희토류 통제 유예 만료",
    "opened": "2026-12-24"
   },
   {
@@ -42,10 +42,22 @@
    "beat": "companies",
    "importance": "high",
    "status": "open",
-   "latest": "미군을 공격한 이란 드론에서 엔비디아 소형 AI 칩이 나왔다는 보도. 회사는 군사적 전용에 반대한다고 밝힘",
-   "latest_date": "2026-12-23",
-   "source": "https://www.yahoo.com/news/us/articles/ny-times-nvidia-chips-found-031646280.html",
-   "next": "증권당국·법무부·상무부 조사 결과와 벌금 규모",
+   "latest": "싱가포르가 엔비디아 칩 밀반출 의혹의 중심인 메가스피드를 12/28 기소할 예정. 혐의는 범죄 수익 관련 2건이고 회사는 잘못을 부인",
+   "latest_date": "2026-12-24",
+   "source": "https://qz.com/singapore-megaspeed-criminal-charges-nvidia-chip-smuggling-122426",
+   "next": "12/28 메가스피드 첫 법정 출석, 미국 당국의 엔비디아 조사 결과",
+   "opened": "2026-12-14"
+  },
+  {
+   "id": "ai-debt",
+   "title": "AI 투자금을 빚으로 감당할 수 있나",
+   "beat": "ai_spending",
+   "importance": "high",
+   "status": "open",
+   "latest": "10월 중순까지 나온 미국 데이터센터 채권 약 800억 달러 중 약 370억 달러가 고위험 등급이라는 집계. 발행 금리는 평균 10%에 가까움",
+   "latest_date": "2026-12-24",
+   "source": "https://ua.news/en/dovkolo-svitu/borgi-ta-pributkovist-obligatsii-pereviriat-bum-shi-u-2027-rotsi-anadolu-agency",
+   "next": "대형 고객의 투자 계획 변경과 추가 차입",
    "opened": "2026-12-14"
   },
   {
@@ -54,23 +66,11 @@
    "beat": "supply",
    "importance": "normal",
    "status": "open",
-   "latest": "DDR5 16Gb 현물 가격이 50.83달러로 10월 말 고점보다 17.3% 낮고 11월 계약가 51달러도 밑돎. 계약가는 유지 중",
-   "latest_date": "2026-12-22",
-   "source": "https://en.sedaily.com/business/2026/12/22/ddr5-spot-prices-slide-17-percent-in-two-months-falling",
+   "latest": "서버용 DDR5 32GB 모듈 현물 가격이 9월 말 2,190달러에서 1,235달러로 40% 넘게 내렸다는 보도. 삼성전자는 내년 영업이익을 약 580조 원으로 내다봤다는 보도(회사 확인 없음)",
+   "latest_date": "2026-12-24",
+   "source": "https://456xresearch.substack.com/p/samsung-reportedly-eyes-krw580t-ddr5",
    "next": "새 계약 가격과 삼성전자·SK하이닉스 실적",
    "opened": "2026-12-23"
-  },
-  {
-   "id": "ai-debt",
-   "title": "AI 투자금을 빚으로 감당할 수 있나",
-   "beat": "ai_spending",
-   "importance": "high",
-   "status": "open",
-   "latest": "오라클이 데이터센터 등에 2,630억 달러의 임대 약정을 추가했다는 보도. 회사는 2030 회계연도까지 자금을 확보했다고 밝힘",
-   "latest_date": "2026-12-22",
-   "source": "https://business-standard.com/world-news/oracle-263-billion-ai-investment-debt-execution-risks-larry-ellison-126122200307_1.html",
-   "next": "대형 고객의 투자 계획 변경과 추가 차입",
-   "opened": "2026-12-14"
   },
   {
    "id": "fed-hikes",
@@ -78,10 +78,10 @@
    "beat": "rates",
    "importance": "normal",
    "status": "open",
-   "latest": "11월 근원 PCE가 1년 전보다 3.4% 올라 약 3년 만에 최고. 10년물 5.03%, 1월 인상 확률 약 83~85%",
-   "latest_date": "2026-12-23",
-   "source": "https://eurasiabusinessnews.com/2026/12/24/stock-market-today-december-23-2026-wall-street-edges-higher-as-trump-casts-doubt-on-chip-bill/",
-   "next": "12/30 연준 회의록, 1/26~27 연준 회의",
+   "latest": "1월 인상 확률이 약 85%로 반영됨. 10년물은 5.04%로 5%대를 유지",
+   "latest_date": "2026-12-24",
+   "source": "https://kalkine.com/news/general-news/how-will-markets-read-the-fed-minutes-on-december-30-with-january-hike-odds-near-85",
+   "next": "12/31 04:00(한국시간) 연준 회의록, 1/26~27 연준 회의",
    "opened": "2026-12-14"
   },
   {
@@ -90,9 +90,9 @@
    "beat": "geopolitics",
    "importance": "normal",
    "status": "open",
-   "latest": "이란에 대한 군사 행동 계획이 당장 없다는 대통령 발언에 WTI가 3.62% 내린 81.29달러. 선박 공격은 이어짐",
-   "latest_date": "2026-12-23",
-   "source": "https://gvwire.com/2026/12/23/oil-prices-settle-3-lower-after-trump-rules-out-immediate-military-action-against-iran/",
+   "latest": "WTI 80.93달러, 브렌트유 90.80달러로 거의 제자리. 호르무즈 해협에서 유조선 1척이 공격을 받았다고 신고했고 오만 앞바다에서도 피해가 나옴",
+   "latest_date": "2026-12-24",
+   "source": "https://globaloilshock.com/en/news/brent-crude-price-tanker-hit-oman-kuwait-drones-24-december-2026/",
    "next": "공격 확산 여부와 유가의 물가 영향",
    "opened": "2026-12-23"
   },
