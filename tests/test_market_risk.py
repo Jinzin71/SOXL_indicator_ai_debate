@@ -142,8 +142,52 @@ def test_wti_series_prefers_futures_and_falls_back_to_spot():
     start = dt.date(2026, 12, 1)
     series, source = fetch.wti_series(start, now, get=get)
     assert (source, series[-1]) == ("Yahoo", (dt.date(2026, 12, 23), 81.29))
-    series, source = fetch.wti_series(start, now, get=yahoo_down)
+    series, source = fetch.wti_series(start, now, get=yahoo_down, sleep=lambda _: None)
     assert (source, series[-1]) == ("FRED", (dt.date(2026, 12, 15), 76.0))
+
+
+def _null_day_chart(rows, price, change):
+    """What Yahoo sends in the evening: the finished day's row is empty, meta describes the next."""
+    body = json.loads(_chart(rows))
+    res = body["chart"]["result"][0]
+    res["meta"] = {
+        "regularMarketPrice": price,
+        "fulldayChange": change,
+        "regularMarketTime": res["timestamp"][-1],
+    }
+    return json.dumps(body).encode()
+
+
+EMPTY_28TH = [(23, 0, 0, 81.29), (24, 9, 30, 80.93), (28, 0, 0, None), (28, 19, 55, 80.14)]
+
+
+def test_wti_futures_recovers_an_empty_finished_day_from_the_quote():
+    now = dt.datetime(2026, 12, 29, 0, 51, tzinfo=dt.UTC)  # 19:51 New York on the 28th
+    got = fetch.parse_wti_futures(_null_day_chart(EMPTY_28TH, 80.14, 0.25), now)
+    assert got[-2:] == [(dt.date(2026, 12, 24), 80.93), (dt.date(2026, 12, 28), 79.89)]
+
+
+def test_wti_futures_quote_is_not_used_for_an_older_empty_day():
+    rows = [(23, 0, 0, 81.29), (24, 9, 30, None), (28, 0, 0, 79.89), (28, 19, 55, 80.14)]
+    now = dt.datetime(2026, 12, 29, 0, 51, tzinfo=dt.UTC)
+    got = fetch.parse_wti_futures(_null_day_chart(rows, 80.14, 0.25), now)
+    assert [d.day for d, _ in got] == [23, 28]
+
+
+def test_wti_series_retries_yahoo_before_the_spot_price():
+    now = dt.datetime(2026, 12, 24, 0, 47, tzinfo=dt.UTC)
+    calls = []
+
+    def get(url):
+        if "fred" in url:
+            return b"observation_date,DCOILWTICO\n2026-12-15,76.0\n"
+        calls.append(url)
+        if len(calls) < 3:
+            raise OSError("429")
+        return _chart(WTI_ROWS)
+
+    _, source = fetch.wti_series(dt.date(2026, 12, 1), now, get=get, sleep=lambda _: None)
+    assert source == "Yahoo"
 
 
 def test_parse_vx_page():

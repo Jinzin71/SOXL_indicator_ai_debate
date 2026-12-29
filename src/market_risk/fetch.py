@@ -1,8 +1,8 @@
 """Live inputs from public endpoints (no API keys).
 
 - FRED: Nasdaq Composite, S&P 500, 10y Treasury yield (published with a lag of about a day).
-- WTI: Yahoo front-month futures (CL=F) daily closes; the FRED spot price, which lags several
-  days, only when Yahoo cannot be read or is older.
+- WTI: Yahoo front-month futures (CL=F) daily closes (an empty latest close is taken from the
+  quote); the FRED spot price, which lags several days, only when Yahoo cannot be read or is older.
 - Cboe VIX daily history CSV (FRED VIXCLS as fallback).
 - FRED graph CSV: ICE BofA US High Yield OAS, total and by rating (BB, B, CCC & lower), in %.
 - Cboe futures daily settlement CSV: monthly VX futures (term structure).
@@ -22,6 +22,9 @@ import urllib.request
 from zoneinfo import ZoneInfo
 
 USER_AGENT = "market-risk-check/1.0 (personal daily report; GitHub Actions)"
+# Yahoo answered 429 to the plain agent name about 4 times in 10 and not once to this form
+# (15 requests each, 2026-12-29); it still says who is asking.
+YAHOO_USER_AGENT = "Mozilla/5.0 (compatible; market-risk-check/1.0; personal daily report)"
 TIMEOUT_S = 30
 
 FRED = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={ids}"
@@ -53,7 +56,8 @@ MONTHLY_VX = re.compile(r"^VX/([FGHJKMNQUVXZ])(\d)$")
 
 
 def http_get(url: str, timeout: float = TIMEOUT_S, accept: str = "*/*") -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
+    agent = YAHOO_USER_AGENT if ".finance.yahoo.com/" in url else USER_AGENT
+    req = urllib.request.Request(url, headers={"User-Agent": agent, "Accept": accept})
     with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 (fixed https hosts)
         return r.read()
 
@@ -153,33 +157,49 @@ def series(key: str, start: dt.date, get=http_get) -> tuple[list[tuple[dt.date, 
     return fred, "FRED"
 
 
+def _trade_date(stamp: int) -> dt.date:
+    at = dt.datetime.fromtimestamp(stamp, NEW_YORK)
+    return at.date() + dt.timedelta(days=at.time() >= GLOBEX_OPEN)
+
+
 def parse_wti_futures(payload: bytes, now: dt.datetime) -> list[tuple[dt.date, float]]:
     """Closes of finished trade dates only.
 
     Daily rows are stamped at New York midnight; the running session is one extra row stamped
     with its last trade, which after 18:00 already belongs to the next trade date.
+
+    In the New York evening Yahoo can send the day that just finished with an empty close
+    (2026-12-28). The quote then already describes the next session, so its price minus its
+    change is that day's settlement.
     """
     res = json.loads(payload)["chart"]["result"][0]
     local = now.astimezone(NEW_YORK)
     done = local.date() if local.time() >= GLOBEX_CLOSE else local.date() - dt.timedelta(days=1)
     out: dict[dt.date, float] = {}
+    days = [_trade_date(stamp) for stamp in res["timestamp"]]
     closes = res["indicators"]["quote"][0]["close"]
-    for stamp, close in zip(res["timestamp"], closes, strict=True):
-        at = dt.datetime.fromtimestamp(stamp, NEW_YORK)
-        day = at.date() + dt.timedelta(days=at.time() >= GLOBEX_OPEN)
+    for day, close in zip(days, closes, strict=True):
         if close is not None and day <= done:
             out[day] = float(close)  # a later row of the same trade date is its newer value
+    last = max((d for d in days if d <= done), default=None)
+    meta = res.get("meta") or {}
+    price, change = meta.get("regularMarketPrice"), meta.get("fulldayChange")
+    quoted = meta.get("regularMarketTime")
+    if last and last not in out and None not in (price, change, quoted):
+        # only when the quote belongs to the very next session in the chart
+        if {d for d in days if d > last} == {_trade_date(quoted)}:
+            out[last] = round(price - change, 2)
     return sorted(out.items())
 
 
 def wti_series(
-    start: dt.date, now: dt.datetime, get=http_get
+    start: dt.date, now: dt.datetime, get=http_get, sleep=time.sleep
 ) -> tuple[list[tuple[dt.date, float]], str]:
     """WTI closes: front-month futures, else (or when those are older) the FRED spot price."""
     futures: list[tuple[dt.date, float]] = []
     for host in ("query1", "query2"):
         try:
-            raw = get(WTI_FUTURES.format(host=host))
+            raw = _retry(WTI_FUTURES.format(host=host), get, waits=(2, 5), sleep=sleep)
             futures = [x for x in parse_wti_futures(raw, now) if x[0] >= start]
         except Exception:  # noqa: BLE001 (the other host, then FRED)
             continue
