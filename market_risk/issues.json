@@ -1,14 +1,14 @@
 {
- "date": "2026-12-28",
+ "date": "2026-12-29",
  "searched": {
-  "regulation": "법안 서명 보도는 12/27까지 없음. 매일 조사가 놓친 미국 내 데이터센터의 중국 임대 제한 규정을 새 쟁점으로 추가. 반도체 관세의 새 결정은 못 찾음",
-  "companies": "메가스피드 첫 심리 12/28. 케이던스·시놉시스가 12/22 급락했으나 원인은 수출통제 법안. 인텔의 중국용 칩 200만 개는 확정 주문이 아니라 새 쟁점으로 열지 않음",
-  "ai_spending": "내년 AI 관련 차입 약 9,400억 달러 전망, 전문 클라우드 업체의 투자 전망 하향. 기존 빚 부담 쟁점에 반영",
-  "supply": "삼성·SK하이닉스 중국 공장의 장비 허가가 12/31 만료돼 새 쟁점으로 추가. D램 현물과 계약 가격 차이는 거의 사라짐",
-  "rates": "근원 PCE 3.4%, 1월 인상 확률 약 85%, 12/31 04:00(한국시간) 회의록. 새 쟁점 없음",
-  "geopolitics": "이란의 유조선 피해 주장 이어짐. 대만 동쪽에서 중국 해경 활동이 있었으나 반도체주를 움직인 증거는 없어 새 쟁점 없음",
-  "flows": "디렉시온의 12/23 병합 발표에 SOXL은 없음. 12/29 분배락 대상에 SOXL이 있는지는 미확인. 이번 주 자금 흐름 자료는 못 찾음",
-  "open": "12/15~12/24의 큰 변동일을 모두 되짚음. 12/22 하락 이유 중 데이터센터 임대 제한만 목록에 없어 새로 열었고, 그 밖의 새 원인은 없음"
+  "regulation": "대통령이 12/27 수출통제 법안에 서명하지 않되 법이 되게 두겠다고 밝힘. 중국 임대 제한 규정과 반도체 관세의 새 결정은 못 찾음",
+  "companies": "메가스피드 12/28 기소, 다음 심리 2/22. 그 밖에 주가를 크게 움직인 새 회사 소식은 못 찾음",
+  "ai_spending": "오픈AI 4분기 목표 미달과 현금 소진 보도(12/28). 기존 빚 부담 쟁점에 반영",
+  "supply": "국방부가 CXMT를 중국군 관련 명단에서 빼 새 쟁점으로 추가. 삼성·SK 중국 공장의 2027년 허가 발표는 못 찾음",
+  "rates": "2년물 입찰 금리 4.864%로 2024년 5월 이후 최고, 1월 인상 확률 약 83%. 새 쟁점 없음",
+  "geopolitics": "미국이 12/28 쿠바 아바나의 군사 시설을 공격. 증시 전체에 부담이었지만 반도체에 직접 닿는 길은 없어 새 쟁점으로 열지 않음. 대만 쪽 새 훈련 소식은 못 찾음",
+  "flows": "SOXL은 올해 한국 개인 순매수 1위(12/25까지 약 39억 달러). 병합·분배금의 새 발표는 못 찾음",
+  "open": "12/28 반도체 지수는 장중 1.76% 내렸다가 장비주 주도로 0.84% 상승 마감. 확정된 이유는 없고 목록 밖의 새 원인도 못 찾음"
  },
  "deep": null,
  "issues": [
@@ -18,11 +18,35 @@
    "beat": "regulation",
    "importance": "high",
    "status": "open",
-   "latest": "대통령이 12/24 서명하겠다고 밝혔지만 12/27 보도까지 서명 소식은 없음. 법안은 12/21 전달됐고 서명 시한은 미국 날짜 1/1로 보도됨(12/24 전달이라는 이전 기록을 바로잡음)",
-   "latest_date": "2026-12-27",
-   "source": "https://chipdispatch.com/articles/trump-pledges-to-sign-chip-export-bill",
-   "next": "1/1 시한 전 서명, 이후 60일 안의 원격 접속 규정과 90일 안의 장비 목록, 동맹국의 동참",
+   "latest": "대통령이 12/27 서명하지 않겠다고 밝힘. 거부권도 쓰지 않아 서명 없이 법이 됨. 효력 날짜는 1/1 또는 1/2로 보도가 엇갈림. 12/28 시장에서는 세부 시행까지 몇 달이 걸릴 수 있다는 해석도 나옴",
+   "latest_date": "2026-12-28",
+   "source": "https://abcnews.com/Politics/trump-sign-chip-export-control-bill-become-law/story?id=139199507",
+   "next": "1/1~1/2 법 성립, 이후 60일 안의 원격 접속 규정과 90일 안의 장비 목록, 동맹국의 동참",
    "opened": "2026-12-23"
+  },
+  {
+   "id": "nvidia-probes",
+   "title": "엔비디아 조사와 신용등급",
+   "beat": "companies",
+   "importance": "high",
+   "status": "open",
+   "latest": "싱가포르가 12/28 메가스피드를 범죄 수익 관련 혐의 2건으로 기소. 1억 6천만 달러 넘는 엔비디아 칩 서버가 대상이고, 개인 5명과 회사 7곳이 함께 기소됨. 다음 심리는 2/22",
+   "latest_date": "2026-12-28",
+   "source": "https://www.timeslive.co.za/news/world/2026-12-28-singapore-prosecutors-charge-megaspeed-in-case-linked-to-nvidia-chips/",
+   "next": "미국 당국의 엔비디아 조사 결과, 2/22 메가스피드 다음 심리",
+   "opened": "2026-12-14"
+  },
+  {
+   "id": "ai-debt",
+   "title": "AI 투자금을 빚으로 감당할 수 있나",
+   "beat": "ai_spending",
+   "importance": "high",
+   "status": "open",
+   "latest": "오픈AI의 4분기 실적이 내부 목표에 못 미치고 분기 현금 소진이 135억 달러였다는 보도(12/28). 2030년까지 컴퓨팅에 약 6,000억 달러를 쓸 계획. 오라클·코어위브 등 공급사 주가가 장 초반 3~4% 하락",
+   "latest_date": "2026-12-28",
+   "source": "https://finance.yahoo.com/markets/stocks/articles/crwv-nbis-orcl-openai-suppliers-090457679.html",
+   "next": "1분기 대형 대출 매각, 오픈AI의 투자 계획 변경 여부, 대형 고객의 1월 말 실적과 투자 계획",
+   "opened": "2026-12-14"
   },
   {
    "id": "us-cloud-rental-rule",
@@ -37,40 +61,40 @@
    "opened": "2026-12-28"
   },
   {
-   "id": "nvidia-probes",
-   "title": "엔비디아 조사와 신용등급",
-   "beat": "companies",
-   "importance": "high",
-   "status": "open",
-   "latest": "싱가포르가 엔비디아 칩 밀반출 의혹의 중심인 메가스피드를 12/28 기소할 예정. 혐의는 범죄 수익 관련 2건이고 회사는 잘못을 부인",
-   "latest_date": "2026-12-24",
-   "source": "https://qz.com/singapore-megaspeed-criminal-charges-nvidia-chip-smuggling-122426",
-   "next": "12/28 메가스피드 첫 심리에서 공개될 거래 내용, 미국 당국의 엔비디아 조사 결과",
-   "opened": "2026-12-14"
-  },
-  {
-   "id": "ai-debt",
-   "title": "AI 투자금을 빚으로 감당할 수 있나",
-   "beat": "ai_spending",
-   "importance": "high",
-   "status": "open",
-   "latest": "모건스탠리가 내년 AI 관련 채권·대출을 약 9,400억 달러로 전망(올해보다 40% 증가). 테라울프의 데이터센터 채권 금리는 10.9%로 고위험 등급 중 최고라는 보도",
-   "latest_date": "2026-12-26",
-   "source": "https://debtserious.substack.com/p/weekender-26-december-2026",
-   "next": "1분기 대형 대출 매각, 대형 고객의 1월 말 실적과 투자 계획",
-   "opened": "2026-12-14"
-  },
-  {
    "id": "china-rare-earth",
    "title": "중국의 희토류 맞대응",
    "beat": "regulation",
    "importance": "normal",
    "status": "open",
-   "latest": "중국 상무부가 12/25 법안에 단호히 보복하겠다고 밝힘. 구체적 조치는 발표하지 않음. 무역 휴전은 7/10까지 연장됐지만 희토류 통제 유예 공고는 1/10까지",
-   "latest_date": "2026-12-25",
-   "source": "https://sputnikglobe.com/20261225/china-opposes-us-bill-tightening-export-controls-1125306222.html",
-   "next": "법안 서명 뒤 중국의 발표, 1/10 희토류 통제 유예의 연장 여부",
+   "latest": "대통령이 법안을 막지 않겠다고 한 뒤에도 중국은 경고만 하고 구체적 조치는 내놓지 않음(12/28). 맞대응 기대에 미국 희토류 회사 주가는 급등",
+   "latest_date": "2026-12-28",
+   "source": "https://www.euronews.com/2026/12/28/trump-says-he-wont-sign-chips-export-control-bill",
+   "next": "법 성립 뒤 중국의 발표, 1/10 희토류 통제 유예의 연장 여부",
    "opened": "2026-12-24"
+  },
+  {
+   "id": "cxmt-delisting",
+   "title": "중국 메모리 CXMT 군 관련 명단 제외",
+   "beat": "supply",
+   "importance": "normal",
+   "status": "open",
+   "latest": "미국 국방부가 12/28 중국 최대 D램 회사 CXMT를 중국군 관련 기업 명단에서 뺌. 다른 회사 사건의 법원 판결에 따른 조치이고 다시 올릴 수 있다고 함. 마이크론은 1.8% 하락 마감",
+   "latest_date": "2026-12-28",
+   "source": "https://www.yahoo.com/news/politics/articles/us-removes-cxmt-pentagons-list-152355213.html",
+   "next": "다시 명단에 올리는지, 미국 고객사가 CXMT 메모리를 쓰기 시작하는지",
+   "opened": "2026-12-29"
+  },
+  {
+   "id": "memory-peak",
+   "title": "메모리 가격이 정점인가",
+   "beat": "supply",
+   "importance": "normal",
+   "status": "open",
+   "latest": "D램 DDR5 현물 가격이 12월 초부터 12/22까지 16% 하락. 낸드 웨이퍼도 한 주 동안 1.48% 내려 평균 9.236달러",
+   "latest_date": "2026-12-24",
+   "source": "https://www.trendforce.com/news/2026/12/23/insights-memory-spot-price-update-dram-selling-pressure-mounts-as-ddr5-2gx8-prices-slide-16-since-early-december",
+   "next": "1분기 계약 가격, 1월 삼성전자 잠정 실적",
+   "opened": "2026-12-23"
   },
   {
    "id": "korea-china-fab-license",
@@ -85,26 +109,14 @@
    "opened": "2026-12-28"
   },
   {
-   "id": "memory-peak",
-   "title": "메모리 가격이 정점인가",
-   "beat": "supply",
-   "importance": "normal",
-   "status": "open",
-   "latest": "D램 현물 가격이 12/18 51.33달러로 내려 계약 가격 51달러와 거의 같아짐. 트렌드포스는 1분기 일반 D램 계약 가격 상승 폭이 3~8%로 줄고 낸드는 상반기부터 내린다고 전망",
-   "latest_date": "2026-12-24",
-   "source": "https://www.vlsi.kr/en/trendforce-2027-memory-demand-cut-en/",
-   "next": "1분기 계약 가격, 1월 삼성전자 잠정 실적",
-   "opened": "2026-12-23"
-  },
-  {
    "id": "fed-hikes",
    "title": "연준의 추가 금리 인상",
    "beat": "rates",
    "importance": "normal",
    "status": "open",
-   "latest": "11월 근원 PCE 물가가 전년 대비 3.4%. 1월 인상 확률 약 85%, 10년물 5.04%",
-   "latest_date": "2026-12-24",
-   "source": "https://www.schwab.com/learn/story/stock-market-update-open",
+   "latest": "1월 인상 확률 약 83%. 12/28 2년물 국채 입찰 금리가 4.864%로 2024년 5월 이후 가장 높았고 수요가 약했음. 10년물은 5.04%로 그대로",
+   "latest_date": "2026-12-28",
+   "source": "https://pro.thestreet.com/stock-market-today/2026-12-28",
    "next": "12/31 04:00(한국시간) 연준 회의록, 1/8 고용, 1/13 소비자물가, 1/26~27 연준 회의",
    "opened": "2026-12-14"
   },
@@ -114,10 +126,10 @@
    "beat": "geopolitics",
    "importance": "normal",
    "status": "open",
-   "latest": "이란이 12/25~26 유조선 여러 척이 기뢰로 불탔다고 주장했고 미국은 기뢰 주장을 부인. 12/24 종가는 브렌트유 90.80달러, WTI 80.93달러",
-   "latest_date": "2026-12-26",
-   "source": "https://stockcircle.com/feed/iran-claims-new-tanker-mine-blasts-in-the-strait-of-hormuz-us-calls-it-a-lie-as-4657bee0",
-   "next": "주말 공격 주장 뒤 유가 반응과 물가 영향",
+   "latest": "12/28 오만 근처 호르무즈 해협에서 유조선 2척이 발사체에 맞아 선원 1명이 다침. 그래도 유가는 내려 브렌트유 90.15달러, WTI 79.89달러로 마감",
+   "latest_date": "2026-12-28",
+   "source": "https://www.freemalaysiatoday.com/category/world/2026/12/29/two-tankers-struck-by-projectiles-near-oman-while-transiting-hormuz",
+   "next": "미국과 이란의 직접 대화 여부, 추가 유조선 공격과 물가 영향",
    "opened": "2026-12-23"
   },
   {
