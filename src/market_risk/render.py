@@ -253,7 +253,10 @@ def sheet(stem: str, title: str, subtitle: str, blocks: list, level: str) -> lis
 
 def market(snap: dict, narr: dict, after: list) -> list[layout.Sheet]:
     """What happened overnight: the quotes, the news, then the sections in ``after``."""
-    news = [narr[k] for k in ("news_1", "news_2", "news_3") if narr.get(k)]
+    news = lines([narr[k] for k in ("news_1", "news_2", "news_3") if narr.get(k)])
+    more = [narr[k] for k in ("agent_1", "agent_2") if narr.get(k)]
+    if more:
+        news += [Rule(space=12), Text("더 알아둘 것", 34, INK, HEAVY), Gap(6), *lines(more)]
     return sheet(
         "market",
         "지수와 간밤 뉴스",
@@ -261,7 +264,7 @@ def market(snap: dict, narr: dict, after: list) -> list[layout.Sheet]:
         [
             Stack([Text(narr["headline"], 48, INK, HEAVY, lead=1.28), Gap(14),
                    *ruled(_quotes(snap), 8), Gap(8), Text(DIRECTION_KEY, 30, SUB)], 0),
-            Section("간밤 시장을 움직인 뉴스", lines(news), gap=0),
+            Section("간밤 시장을 움직인 뉴스", news, gap=0),
             *after,
         ],
         snap["judgment"]["level"],

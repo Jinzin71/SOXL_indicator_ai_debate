@@ -38,6 +38,7 @@ INTEGRATED_KEYS = (
     "watch_1",
     "watch_2",
 )
+AGENT_KEYS = ("agent_1", "agent_2")  # only when AgentNews was read
 DEEP_KEYS = ("deep_1", "deep_2", "deep_3")  # only on a day with a deep look
 # Printed after `collect` (and with a missing-key error) so the scheduled run writes a
 # news-driven narrative even though its stored prompt predates these keys.
@@ -48,8 +49,7 @@ session and what is scheduled in the next 1-3 days. Use only facts you found; no
 - headline: the day's risk picture tied to its news driver (e.g. "신용시장도 반등에 동참").
 - news_1, news_2 (required), news_3 (optional): what moved the market overnight, one line each,
   concrete (who said what / which data / which stocks or sectors, with numbers from the article),
-  without naming the outlet. About 55 Korean characters max. A weighty item that only AgentNews has
-  belongs here too: there is no other place for it.
+  without naming the outlet. About 55 Korean characters max.
 - scenario_title / scenario_line1 / scenario_line2: only when there is NO integrated card
   ("<date> <event>에서 <outcome>이 나온다면" / who benefits or suffers and why / time in KST and
   what would weaken it). The integrated card's path_* and watch_* replace them.
@@ -73,6 +73,8 @@ Never name a source in any sentence (no media, report, website or data provider)
   and which to weigh more, 3 what it means for SOXL / semiconductors.
 - soxl_note: one line on the SOXL numbers in plain words (60). No distance from moving
   averages (5, 20, 60 or 200 days): the overheating page draws those.
+- agent_1, agent_2: what AgentNews adds that news_* do not (55). They close the overnight news under
+  "더 알아둘 것". Leave them out when AgentNews could not be read.
 - issue_1, issue_2, issue_3 (optional): the three open questions of today's renewed list that
   matter most for SOXL now (60). Name the question, then the newest fact with its date. Start a
   question opened today with "새 쟁점: ". No newer fact found: say "새 소식 없음".
@@ -308,6 +310,8 @@ def main(argv=None) -> int:
         keys = NARRATIVE_KEYS + (INTEGRATED_KEYS if integrated else SCENARIO_KEYS)
         if ((snap.get("issues") or {}).get("deep") or {}).get("topic"):
             keys += DEEP_KEYS
+        if integrated and not (snap.get("agentnews") or {}).get("error"):
+            keys += AGENT_KEYS
         missing = [k for k in keys if k not in narr]
         if missing:
             print(f"narrative missing keys: {missing}", file=sys.stderr)
