@@ -59,7 +59,7 @@ def test_macro_failure_is_listed_not_raised(monkeypatch):
 
     monkeypatch.setattr(macro.fetch, "_retry", boom)
     m = macro.collect(DAY)
-    assert "treasury: RuntimeError" in m["errors"] and macro.line(m) == ""
+    assert "treasury: RuntimeError" in m["errors"]
 
 
 def brief(as_of="2026-12-21", **kw):
@@ -123,15 +123,34 @@ def test_every_live_stage_is_known():
 
 def test_explain_soxl_follows_the_state():
     s = soxl.compact(brief())
-    assert "많이 오른 자리" in explain.soxl(s)[0] and "57%" in explain.soxl(s)[2]
+    assert "많이 오른 자리" in explain.soxl(s)[0] and "RSI" in explain.soxl(s)[1]
     assert len(explain.soxl({"technical": {}})) == 1
 
 
-NARR = {k: "짧은 문장이야." for k in cli.INTEGRATED_KEYS}
+NARR = {k: "짧은 문장이야." for k in cli.NARRATIVE_KEYS + cli.INTEGRATED_KEYS}
+
+
+MARKET = {
+    "oas_date": "2026-12-18",
+    "oas": {k: [("2026-12-11", 3.65), ("2026-12-18", 3.52)] for k in ("hy", "bb", "b", "ccc")},
+    "vix": [("2026-12-18", 14.8, 19.6), ("2026-12-21", 15.5, 19.0)],
+    "vol_stats": {
+        "title": "VIX 역전 해소 8거래일째",
+        "inversion_days": 0,
+        "since_inversion_end": 8,
+    },
+    "vx2_label": "27년 2월물",
+    "vx2_short": "2월물",
+}
+ALBUM = ["integrated.png", "market.png", "reading.png", "soxl.png", "risk.png"]
 
 
 def snapshot(s):
-    return {
+    q = {"last": 7393.4, "chg_pct": -0.34, "date": "2026-12-21"}
+    spx = [(f"2026-12-{d}", 7400.0 + d, 7390.0) for d in (15, 16, 17, 18, 21)]
+    return MARKET | {
+        "quotes": {"spx": q, "nasdaq": q, "wti": q, "ust10": q | {"last": 5.07, "chg_bp": 3}},
+        "spx_ma": spx,
         "report_date": "2026-12-22",
         "session": "2026-12-21",
         "judgment": {"level": "완화"},
@@ -149,25 +168,27 @@ def test_card_renders_with_and_without_sources(tmp_path, with_soxl):
         s = soxl.load("ref", "2026-12-21", fake_git(["2026-12-18", "2026-12-21"]))
     snap = snapshot(s)
     names = integrated.draw(snap, NARR, tmp_path)
-    assert names[:2] == ["integrated.png", "detail.png"]
+    assert names[:2] == ["integrated.png", "market.png"]
     assert all((tmp_path / n).stat().st_size > 10_000 for n in names)
     text = integrated.caption(snap, NARR)
     assert ("SOXL $44.24" in text) is with_soxl and len(text) < telegram.CAPTION_MAX
     assert "변동 경보" not in text
 
 
-def test_overheating_page_comes_first_after_the_cover(tmp_path):
+def test_the_album_is_five_images(tmp_path):
     snap = snapshot(soxl.compact(brief()) | {"closes": [], "stale": False})
     snap["soxl"]["heat"] = {
         "ma5": 40.14, "ma20": 37.77, "gap5_pct": 10.21, "gap20_pct": 17.14,
         "rarer_pct": 15, "volume_ratio": 0.67, "day_pct": -2.28, "day_rarer_pct": 31,
     }  # fmt: skip
     snap["soxl"]["soxx"] = {"close": 147.52, "ma200": 162.61, "gap_pct": -9.28}
-    assert integrated.draw(snap, NARR, tmp_path)[:2] == ["integrated.png", "heat.png"]
-    assert integrated._summary(snap["soxl"]["heat"], snap["soxl"]["soxx"]) == [
-        "짧게는 많이 올랐어.",
-        "긴 흐름(SOXX 200일)으로는 평균 아래야.",
-    ]
+    names = integrated.draw(snap, NARR, tmp_path)
+    assert names == ALBUM
+    # without heat the indicators stay; without any SOXL data the page is left out
+    del snap["soxl"]["heat"], snap["soxl"]["soxx"]
+    assert [x.name for x in integrated.sheets(snap, NARR)] == ALBUM
+    snap["soxl"] = None
+    assert "soxl.png" not in [x.name for x in integrated.sheets(snap, NARR)]
 
 
 def test_a_crash_day_is_not_called_calm(tmp_path):
@@ -183,10 +204,6 @@ def test_a_crash_day_is_not_called_calm(tmp_path):
     assert tile(h | {"rarer_pct": 10, "day_rarer_pct": 31})[1] == "단기 급락 상태"
     up = h | {"day_pct": 19.3, "day_rarer_pct": 3}  # a jump while still under the 5-day average
     assert tile(up)[1] == "하루 급등" and "5일 평균보다 9% 낮아" in tile(up)[2]
-    assert integrated._summary(h, None) == [
-        "하루 만에 크게 내렸어.",
-        "5일 평균으로는 평소 범위에 가까워.",
-    ]
 
 
 def test_issue_card_shows_the_renewal_day_and_the_deep_look():
@@ -239,6 +256,19 @@ def test_long_content_continues_on_a_second_image(tmp_path):
     blocks = [layout.Stack([layout.Text("긴 글 " * 120, 34)]) for _ in range(4)]
     names = layout.render(tmp_path, "p", "제목", "부제", blocks)
     assert len(names) > 1 and names[1] == "p_2.png"
+
+
+@pytest.mark.parametrize("spot", [7403.0, 7393.0, 7500.0, 7200.0, None])
+def test_the_three_risk_indicators_fit_one_image(spot):
+    from market_risk import render
+
+    snap = snapshot(None)
+    if spot:  # else the longer 50-day text stands in for the gamma flip
+        snap["gamma"] = {"spot": spot, "flip": 7400.0}
+        snap["gamma_series"] = [("2026-12-18", 7410.0, 7400.0), ("2026-12-21", spot, 7400.0)]
+    for first, last in ((3.65, 3.52), (3.52, 3.65)):
+        snap["oas"] = {k: [("2026-12-11", first), ("2026-12-18", last)] for k in snap["oas"]}
+        assert len(render.risk(snap)) == 1
 
 
 def test_pages_are_as_few_and_as_even_as_possible():

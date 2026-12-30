@@ -36,5 +36,7 @@ cover must work in 30 seconds; the other pages explain it.
   46-52. Nothing under 28 (axis labels).
 - Contrast: 4.5:1 for text, 3:1 for large bold legends; a test checks every pair.
 - More space above a heading than below it (`SECTION_GAP` 48 against 14).
+- Five images a day, six when the level changes (the user's choice, 2026-12-30): cover, market,
+  reading, SOXL, risk. Something new replaces something; it does not add a page.
 - Pages break only between sections, into as few images as possible and evenly filled. Telegram
   takes at most 10 images in one album.

@@ -21,8 +21,7 @@ def test_check_computes_averages_gap_and_volume():
     assert (h["ma5"], h["ma20"], h["gap20_pct"]) == (11.0, 10.25, 46.34)
     assert heat.sharp(h) == "단기 급등" and heat.sharp(h | {"rarer_pct": 50}) is None
     assert h["gap5_pct"] == 36.36 and h["volume_ratio"] == 0.5 and h["rarer_pct"] == 0
-    text = " ".join(explain.heat(h))
-    assert "위로 벌어진 날은 0%" in text and "0.50배" in text and "적게" in text
+    assert explain.volume(h["volume_ratio"]) == "앞선 5일의 0.50배 (적음)"
 
 
 def test_day_move_is_compared_with_its_own_past_year():

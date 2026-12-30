@@ -87,19 +87,3 @@ def collect(today: dt.date, get=fetch.http_get) -> dict:
     for key, (sid, _, yoy) in MONTHLY.items():
         take(key, lambda sid=sid, yoy=yoy: monthly(sid, today, yoy, get))
     return out
-
-
-def line(m: dict) -> str:
-    """One line for the card from whatever was collected."""
-    out = []
-    t = m.get("treasury")
-    if t:
-        out.append(f"2년물 {t['y2']:.2f}% · 10년물 {t['y10']:.2f}%")
-    f = m.get("fed_target")
-    if f:
-        out.append(f"기준금리 {f['low']:.2f}~{f['high']:.2f}%")
-    for key in ("cpi", "core_cpi"):
-        c = m.get(key)
-        if c and c.get("yoy_pct") is not None:
-            out.append(f"{MONTHLY[key][1]} {c['yoy_pct']:.1f}%({int(c['month'][5:])}월)")
-    return "   ·   ".join(out)
