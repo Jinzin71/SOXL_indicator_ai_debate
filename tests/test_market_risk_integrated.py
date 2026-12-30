@@ -4,7 +4,7 @@ import json
 import pytest
 
 from market_risk import __main__ as cli
-from market_risk import agentnews, explain, integrated, macro, soxl, telegram
+from market_risk import agentnews, explain, integrated, layout, macro, soxl, telegram
 
 DAY = dt.date(2026, 12, 22)
 NOW = dt.datetime(2026, 12, 22, 0, 47, tzinfo=dt.UTC)
@@ -189,6 +189,33 @@ def test_the_album_is_five_images(tmp_path):
     assert [x.name for x in integrated.sheets(snap, NARR)] == ALBUM
     snap["soxl"] = None
     assert "soxl.png" not in [x.name for x in integrated.sheets(snap, NARR)]
+
+
+def test_more_to_know_closes_the_overnight_news(monkeypatch):
+    from market_risk import render
+
+    monkeypatch.setattr(render, "sheet", lambda stem, title, sub, blocks, level: blocks)
+
+    def news(narr):
+        section = render.market(snapshot(None), NARR | {"news_1": "가", "news_2": "나"} | narr, [])[
+            1
+        ]
+        return [i.s for i in section.items if isinstance(i, layout.Text)]
+
+    assert news({})[-2:] == ["가", "나"]
+    assert news({"agent_1": "다", "agent_2": "라"})[-5:] == ["가", "나", "더 알아둘 것", "다", "라"]
+
+
+def test_the_market_page_holds_two_lines_for_every_sentence():
+    from market_risk import render
+
+    long = (
+        "가나다라 마바사아 자차카타 파하가나 다라마바 사아자차 카타파하 가나다라 마바사아 자차카타"
+    )
+    keys = [f"news_{i}" for i in (1, 2, 3)] + ["agent_1", "agent_2"]
+    keys += [f"issue_{i}" for i in (1, 2, 3)]
+    snap, narr = snapshot(None), NARR | dict.fromkeys(keys, long)
+    assert len(render.market(snap, narr, [integrated._issues(snap, narr)[0]])) == 1
 
 
 def test_a_crash_day_is_not_called_calm(tmp_path):
