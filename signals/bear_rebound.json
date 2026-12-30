@@ -1,29 +1,21 @@
 {
  "schema_version": "1.0",
  "version": "R7-A2-minhold10",
- "asof_session": "2026-12-28",
- "valid_for_session": "2026-12-29",
- "computed_at": "2026-12-29T00:30:57+00:00",
+ "asof_session": "2026-12-29",
+ "valid_for_session": "2026-12-30",
+ "computed_at": "2026-12-30T00:31:04+00:00",
  "bear": {
   "state": "OFF",
   "since": null,
   "detector": "A2:minhold10",
   "days_on": 0,
   "hold_sessions_left": 0,
-  "margin_pct": 0.08501806374875165,
+  "margin_pct": 0.07734736065226122,
   "oos_status": "confirmed",
   "data_status": "ok"
  },
  "rebound": null,
  "history": [
-  {
-   "valid_for_session": "2026-12-15",
-   "asof_bar_date": "2026-12-14",
-   "state": "OFF",
-   "trigger": false,
-   "hold_sessions_left": 0,
-   "margin_pct": 0.02479045194534968
-  },
   {
    "valid_for_session": "2026-12-16",
    "asof_bar_date": "2026-12-15",
@@ -95,6 +87,14 @@
    "trigger": false,
    "hold_sessions_left": 0,
    "margin_pct": 0.08501806374875165
+  },
+  {
+   "valid_for_session": "2026-12-30",
+   "asof_bar_date": "2026-12-29",
+   "state": "OFF",
+   "trigger": false,
+   "hold_sessions_left": 0,
+   "margin_pct": 0.07734736065226122
   }
  ]
 }
