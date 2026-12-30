@@ -7,33 +7,42 @@ import datetime as dt
 from market_risk import explain, layout
 from market_risk import history as hist_mod
 from market_risk.layout import (
-    ACCENT,
+    BOLD,
     DOWN,
     GRID,
+    HEAVY,
     INK,
     LINE_A,
     LINE_B,
     SUB,
     UP,
     Badge,
-    Card,
     Chart,
     Gap,
     Row,
+    Rule,
+    Section,
+    Stack,
     Text,
+    labelled,
+    ruled,
 )
 
-LEVEL = {
-    "완화": ("#127a4a", "#ddf3e8", "#3cc68a"),
-    "주의": ("#8a6200", "#fbf3d6", "#f2c94c"),
-    "경계": ("#b35612", "#fbe6d6", "#f2994a"),
-    "위험": ("#b02a1c", "#f9dede", "#eb5757"),
-    "보류": ("#5d687a", "#eceff3", "#b8c0cc"),
+LEVEL = {  # each level's colour as text or a mark on the white page
+    "완화": "#0d6b42",
+    "주의": "#856000",
+    "경계": "#b0500c",
+    "위험": "#9c1f17",
+    "보류": "#5b6575",
 }
 LEVELS = ("완화", "주의", "경계", "위험")
 ORDER = LEVELS + ("보류",)
 WEEKDAY = "월화수목금토일"
-DIRECTION_KEY = "▲ 빨강은 오름, ▼ 파랑은 내림 (좋고 나쁨이 아니라 방향)"
+DIRECTION_KEY = "▲ 빨강은 오름, ▼ 파랑은 내림. 좋고 나쁨이 아니라 방향이야."
+
+
+def level_words(level: str) -> str:
+    return "시장이 위험해" if level == "위험" else f"시장 위험 {level}"
 
 
 def _sign(v: float, fmt: str) -> str:
@@ -61,51 +70,59 @@ def _kdate(d: str) -> str:
 
 
 def _line(ax, xs, ys, color, every=False):
-    ax.plot(range(len(xs)), ys, color=color, lw=3, marker="o", ms=8, zorder=3)
+    ax.plot(range(len(xs)), ys, color=color, lw=4, marker="o", ms=9, zorder=3)
     ticks = range(len(xs)) if every else [0, len(xs) - 1]
     ax.set_xticks(list(ticks))
     ax.set_xticklabels([xs[i] for i in ticks])
     ax.margins(x=0.06, y=0.18)
 
 
-def meaning(lines: list[str]) -> Card:
-    """Tinted strip inside a panel: what the panel's state means, in plain words."""
-    body = [Text("무슨 뜻이야?", 30, ACCENT, "bold")] + [Text(s, 30) for s in lines]
-    return Card(body, bg="#f3f6fa", pad=22, gap=8)
+def meaning(lines: list[str]) -> Stack:
+    """Closing part of a section: what the section's state means, in plain words."""
+    body = [Rule(space=16), Text("무슨 뜻이야?", 36, INK, HEAVY)] + [Text(s, 34) for s in lines]
+    return Stack(body, gap=8)
 
 
-def _quote(name: str, value: str, chg: float, unit: str, date: str, session: str) -> Card:
+def _quote(name: str, value: str, chg: float, unit: str, date: str, session: str) -> Row:
     move, col = _move(chg, ".2f", unit)
     stale = date and date < session
     ahead = date and date > session  # WTI can be a day past the index session
-    return Card(
+    label = Stack(
         [
-            Text(name, 30, SUB, "bold"),
-            Text(value, 50, SUB if stale else INK, "bold"),
-            Text(move, 34, col, "bold"),
-            Badge(f"{_md(date)} 값 · 오늘 아님") if stale else None,
+            Text(name, 34, INK, BOLD),
+            Badge(f"{_md(date)} 값, 오늘 아님") if stale else None,
             Badge(f"{_md(date)} 값") if ahead else None,
         ]
     )
+    return Row(
+        [
+            label,
+            Text(value, 48, SUB if stale else INK, HEAVY, ha="right"),
+            Text(move, 38, col, HEAVY, ha="right"),
+        ],
+        gap=16,
+        widths=[None, 280, 240],
+        middle=True,
+    )
 
 
-def _quotes(snap: dict) -> list:
+def _quotes(snap: dict) -> Section:
     q, ses = snap["quotes"], snap["session"]
     y10 = q["ust10"]
-    cards = [
+    rows = [
         _quote("S&P 500", f"{q['spx']['last']:,.2f}", q["spx"]["chg_pct"], "%",
                q["spx"].get("date"), ses),
-        _quote("미국 10년물 금리", f"{y10['last']:.2f}%", y10["chg_bp"] / 100, "%p",
-               y10.get("date"), ses),
         _quote("나스닥 종합", f"{q['nasdaq']['last']:,.2f}", q["nasdaq"]["chg_pct"], "%",
                q["nasdaq"].get("date"), ses),
+        _quote("미국 10년물 금리", f"{y10['last']:.2f}%", y10["chg_bp"] / 100, "%p",
+               y10.get("date"), ses),
         _quote("WTI 유가 (배럴)", f"${q['wti']['last']:,.2f}", q["wti"]["chg_pct"], "%",
                q["wti"].get("date"), ses),
     ]  # fmt: skip
-    return [Row(cards[:2]), Row(cards[2:])]
+    return Section("지수와 금리, 유가", ruled(rows, 8), gap=0, note=DIRECTION_KEY)
 
 
-def _credit(snap: dict, narr: dict) -> Card:
+def _credit(snap: dict, narr: dict) -> Section:
     oas = snap["oas"]
     chgs = {k: round((v[-1][1] - v[0][1]) * 100) for k, v in oas.items()}
     if all(v < 0 for v in chgs.values()):
@@ -126,57 +143,54 @@ def _credit(snap: dict, narr: dict) -> Card:
             ax.set_yticklabels([f"{min(ys):.2f}", f"{max(ys):.2f}"])
             ax.grid(axis="y", color=GRID)
 
-        body = [
-            Text(name, 30, SUB, "bold"),
-            Text(f"{ys[-1]:.2f}%", 40, INK, "bold"),
-            Text(move, 30, col, "bold"),
-            Chart(170, plot, left=80),
-        ]
-        return Card(body, bg=None, pad=6, gap=2)
+        now = Row(
+            [Text(f"{ys[-1]:.2f}%", 46, INK, HEAVY), Text(move, 34, col, HEAVY, ha="right")],
+            middle=True,
+        )
+        return Stack([Text(name, 34, INK, BOLD), now, Chart(170, plot, left=84)], gap=0)
 
     first, last = oas["hy"][0][0], oas["hy"][-1][0]
-    return Card(
+    return Section(
+        f"신용스프레드 {title}",
         [
-            Text(f"신용스프레드  {title}", 40, INK, "bold"),
-            Text(f"{_md(first)} – {_md(last)} 변화 · 그래프 축은 등급마다 달라", 28, SUB),
-            Row([grade("hy", "하이일드 전체"), grade("bb", "BB")]),
-            Row([grade("b", "B"), grade("ccc", "CCC 이하")]),
-            Text(narr.get("credit_note", ""), 30, SUB),
+            Row([grade("hy", "하이일드 전체"), grade("bb", "BB")], gap=56),
+            Gap(8),
+            Row([grade("b", "B"), grade("ccc", "CCC 이하")], gap=56),
+            Text(narr.get("credit_note", ""), 34),
             meaning(explain.credit(chgs)),
         ],
-        gap=12,
+        note=f"{_md(first)} – {_md(last)} 변화. 그래프 축은 등급마다 달라.",
     )
 
 
 def _legend(a: str, b: str) -> Row:
-    return Row([Text(f"● {a}", 28, LINE_A, "bold"), Text(f"● {b}", 28, LINE_B, "bold")])
+    return Row([Text(f"● {a}", 32, LINE_A, BOLD), Text(f"● {b}", 32, LINE_B, BOLD)])
 
 
-def _vix(snap: dict, narr: dict) -> Card:
+def _vix(snap: dict, narr: dict) -> Section:
     v, vs = snap["vix"], snap["vol_stats"]
 
     def plot(ax):
         _line(ax, [_md(d) for d, _, _ in v], [s for _, s, _ in v], LINE_A, every=True)
-        ax.plot(range(len(v)), [f for _, _, f in v], color=LINE_B, lw=3, marker="o", ms=8)
+        ax.plot(range(len(v)), [f for _, _, f in v], color=LINE_B, lw=4, marker="o", ms=9)
         ax.grid(axis="y", color=GRID)
 
     move, _ = _move(vs["vx2_chg_pct"], ".2f", "%")
-    return Card(
+    return Section(
+        narr.get("vix_title") or vs["title"],
         [
-            Text(narr.get("vix_title") or vs["title"], 40, INK, "bold"),
             _legend(f"현물 {v[-1][1]:.2f}", f"{snap['vx2_label']} {v[-1][2]:.2f}"),
-            Chart(300, plot),
+            Chart(280, plot),
             Text(
-                f"현물 − {snap['vx2_short']}  {_sign(vs['gap'], '.2f')}p · "
+                f"현물 − {snap['vx2_short']}  {_sign(vs['gap'], '.2f')}p, "
                 f"역전 {vs['inversion_days']}일",
-                34,
+                38,
                 INK,
-                "bold",
+                HEAVY,
             ),
-            Text(f"{snap['vx2_short']} 정산가 {move} · 연속 상승 {vs['vx2_up_streak']}일", 28, SUB),
+            Text(f"{snap['vx2_short']} 정산가 {move}, 연속 상승 {vs['vx2_up_streak']}일", 30, SUB),
             meaning(explain.vix(vs, snap["vx2_short"])),
         ],
-        gap=10,
     )
 
 
@@ -186,29 +200,28 @@ def _gap_text(prev, now) -> str:
     return f"전일 {_sign(prev, '.2f')}p  →  {_sign(now, '.2f')}p"
 
 
-def _level_vs_line(title, line_name, rows, gap_text, footnote, lines) -> Card:
+def _level_vs_line(title, line_name, rows, gap_text, footnote, lines) -> Section:
     """S&P 500 (every session) against a reference line (only where it is known)."""
 
     def plot(ax):
         _line(ax, [_md(d) for d, _, _ in rows], [p for _, p, _ in rows], LINE_A, every=True)
         pts = [(i, f) for i, (_, _, f) in enumerate(rows) if f is not None]
-        ax.plot([i for i, _ in pts], [f for _, f in pts], color=LINE_B, lw=3, marker="o", ms=8)
+        ax.plot([i for i, _ in pts], [f for _, f in pts], color=LINE_B, lw=4, marker="o", ms=9)
         ax.grid(axis="y", color=GRID)
 
-    return Card(
+    return Section(
+        title,
         [
-            Text(title, 40, INK, "bold"),
             _legend("S&P 500", line_name),
-            Chart(300, plot, left=100),
-            Text(gap_text, 34, INK, "bold"),
-            Text(footnote, 28, SUB),
+            Chart(280, plot, left=100),
+            Text(gap_text, 38, INK, HEAVY),
+            Text(footnote, 30, SUB),
             meaning(lines),
         ],
-        gap=10,
     )
 
 
-def _ma_panel(snap: dict) -> Card:
+def _ma_panel(snap: dict) -> Section:
     """S&P 500 vs its 50-day average (used when the gamma flip estimate is unavailable)."""
     s = snap["spx_ma"]
     above = s[-1][1] >= s[-1][2]
@@ -222,7 +235,7 @@ def _ma_panel(snap: dict) -> Card:
     )
 
 
-def _gamma_panel(snap: dict, g: dict) -> Card:
+def _gamma_panel(snap: dict, g: dict) -> Section:
     """S&P 500 vs the estimated gamma flip (flip points only on days it was recorded)."""
     rows = list(snap.get("gamma_series") or [])
     if not rows or rows[-1][0] != snap["session"]:
@@ -245,49 +258,43 @@ def _gamma_panel(snap: dict, g: dict) -> Card:
     )
 
 
-def banner(level: str, head: str, lines: list) -> Card:
-    ink, bg, _ = LEVEL.get(level, LEVEL["보류"])
-    return Card([Text(head, 48, ink, "bold")] + lines, bg=bg, gap=10)
+def lines(items: list[str]) -> list:
+    """Separate facts, one under the other, told apart by hairlines instead of bullets."""
+    return ruled([Text(x, 34) for x in items], 12)
 
 
-def daily(snap: dict, narr: dict, out_dir, scenario: bool = True) -> list[str]:
+def daily(snap: dict, narr: dict, scenario: bool = True) -> list[layout.Sheet]:
     """``scenario=False`` when the integrated card already walks through the next events."""
     lv = snap["judgment"]["level"]
     g = snap.get("gamma") or {}
-    news = [Text("간밤 시장을 움직인 뉴스", 40, INK, "bold")]
-    news += [Text("•  " + narr[k], 32) for k in ("news_1", "news_2", "news_3") if narr.get(k)]
+    news = [narr[k] for k in ("news_1", "news_2", "news_3") if narr.get(k)]
     blocks = [
-        banner(lv, f"시장 위험  {lv}", [Text(narr["headline"], 36, INK, "bold"),
-                                     Text(narr["subline"], 32)]),
-        *_quotes(snap),
-        Card(news, gap=14),
+        Stack([Text(narr["headline"], 52, INK, HEAVY, lead=1.28), Text(narr["subline"], 34)], 10),
+        _quotes(snap),
+        Section("간밤 시장을 움직인 뉴스", lines(news), gap=0),
         _credit(snap, narr),
         _vix(snap, narr),
         _gamma_panel(snap, g) if g.get("flip") else _ma_panel(snap),
-        Card(
-            [
-                Text(narr["scenario_title"], 38, INK, "bold"),
-                Text(narr["scenario_line1"], 32),
-                Text(narr["scenario_line2"], 30, SUB),
-            ],
-            gap=10,
+        Section(
+            narr["scenario_title"],
+            [Text(narr["scenario_line1"], 34), Text(narr["scenario_line2"], 32, SUB)],
         )
         if scenario
         else None,
-        Card([Text(DIRECTION_KEY, 26, SUB)], bg=None, pad=8),
-    ]  # fmt: skip
-    return layout.render(
-        out_dir,
+    ]
+    return layout.plan(
         "daily",
         "위험 점검",
         f"{_kdate(snap['report_date'])} · 미국 {_md(snap['session'])} 마감 · "
         f"신용스프레드 {_md(snap['oas_date'])} 기준",
         blocks,
+        lv,
+        tag=level_words(lv),
     )
 
 
 HISTORY_NOTES = (
-    "회색 칸은 보류(자료 부족). 날짜 수는 주말을 포함한 보고일 기준이야.",
+    "회색 칸은 자료가 부족해 판정을 보류한 날이야. 날짜 수는 보고일 기준이고 주말도 들어가.",
     "'완화'는 위험이 줄었다는 뜻이고, 안전을 보장하지 않아.",
 )
 
@@ -303,9 +310,9 @@ def _history_chart(shown):
         ax.set_ylim(-0.4, 3.4)
         ax.set_xlim(-0.6, len(shown) - 0.4)
         ax.set_yticks(range(4))
-        ax.set_yticklabels(LEVELS, weight="bold")
+        ax.set_yticklabels(LEVELS, weight=BOLD)
         for t, lv in zip(ax.get_yticklabels(), LEVELS, strict=True):
-            t.set_color(LEVEL[lv][0])
+            t.set_color(LEVEL[lv])
         ax.grid(axis="y", color=GRID)
         days = [dt.date.fromisoformat(d) for d, _ in shown]
         ticks, labels = [], []
@@ -321,15 +328,15 @@ def _history_chart(shown):
         run_x, run_y = [], []
         for i, (_, lv) in enumerate(shown):
             if lv == "보류":
-                ax.plot(run_x, run_y, color="#9aa7b8", lw=3, zorder=2)
+                ax.plot(run_x, run_y, color="#a9b2bd", lw=4, zorder=2)
                 run_x, run_y = [], []
-                ax.axvspan(i - 0.45, i + 0.45, color="#dde3ea", zorder=1)
+                ax.axvspan(i - 0.45, i + 0.45, color=layout.BAND, zorder=1)
                 continue
             y = LEVELS.index(lv)
             run_x.append(i)
             run_y.append(y)
-            ax.scatter([i], [y], s=150, color=LEVEL[lv][0], zorder=3)
-        ax.plot(run_x, run_y, color="#9aa7b8", lw=3, zorder=2)
+            ax.scatter([i], [y], s=190, color=LEVEL[lv], zorder=3)
+        ax.plot(run_x, run_y, color="#a9b2bd", lw=4, zorder=2)
 
     return plot
 
@@ -342,7 +349,7 @@ def _segment_note(segs: list[dict], i: int) -> str:
     return f"{segs[i]['level']} 판정으로 시작"
 
 
-def history(hist: dict, report_date: str, out_dir, note: str) -> list[str]:
+def history(hist: dict, report_date: str, note: str) -> list[layout.Sheet]:
     days = sorted(hist["days"].items())
     segs = hist_mod.segments(hist)
     cur = segs[-1]
@@ -354,38 +361,39 @@ def history(hist: dict, report_date: str, out_dir, note: str) -> list[str]:
     shown = days[-30:]
     cnt = hist_mod.counts({"days": dict(shown)})
     counts = [
-        Card(
+        Stack(
             [
-                Text(lv, 30, LEVEL[lv][0], "bold", ha="center"),
-                Text(f"{cnt.get(lv, 0)}일", 36, INK, "bold", ha="center"),
+                Text(lv, 32, LEVEL[lv], HEAVY, ha="center"),
+                Text(f"{cnt.get(lv, 0)}일", 42, INK, HEAVY, ha="center"),
             ],
-            pad=12,
             gap=0,
         )
         for lv in ORDER
     ]
-    rows = [Text("판정이 바뀐 시점", 40, INK, "bold")]
+    rows = []
     for i in range(len(segs) - 1, max(len(segs) - 6, -1), -1):
         sg = segs[i]
         rng = _md(sg["start"])
         if sg["start"] != sg["end"]:
             rng += f" – {_md(sg['end'])}"
-        rows += [
-            Gap(12),
-            Text(f"{rng}   {sg['level']}", 34, LEVEL[sg["level"]][0], "bold"),
-            Text(_segment_note(segs, i), 30, SUB),
-        ]
+        body = Stack([Text(sg["level"], 38, LEVEL[sg["level"]], HEAVY),
+                      Text(_segment_note(segs, i), 32)], gap=0)  # fmt: skip
+        rows.append(labelled(rng, body, width=250))
     blocks = [
-        banner(cur["level"], head, [Text(note, 32)]),
-        Card([Text("날짜별 판정 (위로 갈수록 위험)", 36, INK, "bold"),
-              Chart(340, _history_chart(shown), left=90, bottom=56)]),
-        Row(counts, gap=12),
-        Card(rows + [Gap(16)] + [Text(s, 24, SUB) for s in HISTORY_NOTES]),
-    ]  # fmt: skip
-    return layout.render(
-        out_dir,
+        Stack([Text(head, 52, INK, HEAVY, lead=1.28), Text(note, 34)], 10),
+        Section(
+            "날짜별 판정",
+            [Chart(340, _history_chart(shown), left=90, bottom=56), Gap(6), Row(counts, gap=12)],
+            note="위로 갈수록 위험해.",
+        ),
+        Section("판정이 바뀐 시점", ruled(rows, 10), gap=0),
+        Stack([Text(s, 30, SUB) for s in HISTORY_NOTES]),
+    ]
+    return layout.plan(
         "history",
         "판정 이력",
         f"{_md(days[0][0])} – {_md(days[-1][0])} · 판정이 바뀐 날에 보내",
         blocks,
+        cur["level"],
+        tag=level_words(cur["level"]),
     )

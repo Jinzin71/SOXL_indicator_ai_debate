@@ -6,79 +6,106 @@ Numbers and signal states are drawn from the snapshot by rule; the sentences are
 
 from __future__ import annotations
 
+import math
+import re
+
 from market_risk import explain, heat, layout, macro, soxl
 from market_risk.layout import (
-    ACCENT,
+    BAND,
+    BOLD,
     DOWN,
     GRID,
+    HEAVY,
     INK,
     LINE_A,
     SUB,
     UP,
     Badge,
-    Card,
     Chart,
     Gap,
     Gauge,
+    LevelScale,
     Row,
+    Rule,
+    Section,
+    Stack,
     Text,
     TextTooWide,
+    labelled,
+    ruled,
 )
 from market_risk.render import (
     DIRECTION_KEY,
     LEVEL,
+    LEVELS,
     _kdate,
     _line,
     _md,
     _move,
-    banner,
+    level_words,
+    lines,
     meaning,
 )
 
-__all__ = ["TextTooWide", "caption", "draw"]
+__all__ = ["TextTooWide", "caption", "draw", "sheets"]
 
 TONE = {  # value colour
-    "ok": LEVEL["완화"][0],
-    "watch": LEVEL["주의"][0],
-    "alarm": LEVEL["위험"][0],
+    "ok": LEVEL["완화"],
+    "watch": LEVEL["주의"],
+    "alarm": LEVEL["위험"],
     "ref": INK,
-    "none": LEVEL["보류"][0],
+    "none": LEVEL["보류"],
 }
+PRICE_W = 520
+# "12/31 04:00 연준 회의록" -> when, what
+WHEN = re.compile(
+    r"^(날짜 미정|\d{1,2}/\d{1,2}(?:\([월화수목금토일]\))?(?:\s+\d{1,2}:\d{2})?)\s+(.+)$"
+)
 
 
-def _tile(name: str, value: str, detail: str, color: str, badge: str | None = None) -> Card:
-    return Card(
+def _reading(name: str, value: str, detail: str, color: str) -> Row:
+    """One line of the cover's table: what was checked and how, then its state."""
+    left = Stack([Text(name, 36, INK, HEAVY), Text(detail, 32, SUB)], gap=0)
+    return Row([left, Text(value, 48, color, HEAVY, ha="right")], widths=[0.6, None], middle=True)
+
+
+def _signal(x: dict) -> Row:
+    return _reading(x["name"], x["value"], x["detail"], TONE[x["tone"]])
+
+
+def _close(s: dict | None, badge: str | None) -> Stack:
+    """The day's biggest number."""
+    t = (s or {}).get("technical")
+    if not t:
+        return Stack([Text("SOXL 종가", 36, INK, HEAVY), Text("자료 없음", 80, SUB, HEAVY)])
+    move, col = _move(t["change_pct_1d"], ".2f", "%")
+    known = t["change_pct_1d"] is not None
+    price, size = f"${t['close']:,.2f}", 124
+    while layout.text_width(price, size, HEAVY) > PRICE_W:
+        size -= 4
+    return Stack(
         [
-            Text(name, 30, SUB, "bold"),
-            Text(value, 54, color, "bold"),
-            Text(detail, 28, SUB),
+            Text(f"SOXL {_md(s['as_of'])} 종가", 36, INK, HEAVY),
+            Row(
+                [
+                    Text(price, size, INK, HEAVY, lead=1.15),
+                    Text(move, 84 if known else 36, col, HEAVY, ha="right", lead=1.15),
+                ],
+                gap=16,
+                widths=[PRICE_W, None],
+                middle=True,
+            ),
             Badge(badge) if badge else None,
-        ]
+        ],
+        gap=0,
     )
 
 
-def _signal_tile(x: dict, badge: str | None) -> Card:
-    return _tile(x["name"], x["value"], x["detail"], TONE[x["tone"]], badge)
-
-
-def _close_tile(s: dict | None, badge: str | None) -> Card:
-    t = (s or {}).get("technical")
-    if not t:
-        return _tile("SOXL 종가", "자료 없음", "SOXL 자료 누락", SUB)
-    move, col = _move(t["change_pct_1d"], ".2f", "%")
-    body = [
-        Text(f"SOXL {_md(s['as_of'])} 종가", 30, SUB, "bold"),
-        Text(f"${t['close']:,.2f}   {move}", 60, col, "bold"),
-        Badge(badge) if badge else None,
-    ]
-    return Card(body)
-
-
-def _heat_tile(s: dict | None, badge: str | None) -> Card:
+def _heat_row(s: dict | None) -> Row:
     """The overheating check in one look: the day's move, then the 5-day average."""
     h = (s or {}).get("heat")
     if not h:
-        return _tile("SOXL 과열 점검", "자료 없음", "가격 자료를 받지 못했어.", SUB, badge)
+        return _reading("과열 점검", "자료 없음", "가격 자료를 받지 못했어.", SUB)
     day, tag = heat.day_sharp(h), heat.sharp(h)
     value = day or (f"{tag} 상태" if tag else "급등·급락 아님")
     lead = h["day_pct"] if day else h["gap5_pct"]
@@ -89,69 +116,74 @@ def _heat_tile(s: dict | None, badge: str | None) -> Card:
         detail = f"{explain.day_move(h)} {detail}"
     elif h["rarer_pct"] is not None:
         detail += f" 지난 1년 중 이보다 더 벌어진 날은 {h['rarer_pct']}%였어."
-    return _tile("SOXL 과열 점검", value, detail, color, badge)
+    return _reading("과열 점검", value, detail, color)
 
 
-def _watch(narr: dict) -> Card | None:
-    """ "<date time> <event> → <how to read it>" lines, the reading set small under the event."""
-    body = [Text("확인할 것", 40, INK, "bold")]
+def _watch(narr: dict) -> Section | None:
+    """ "<date time> <event> → <how to read it>" as a timetable: the time stands on the left."""
+    rows = []
     for i in (1, 2, 3):
         line = narr.get(f"watch_{i}")
         if not line:
             continue
         event, _, reading = line.partition("→")
-        body += [Gap(8), Text(event.strip(), 34, INK, "bold", max_lines=2)]
+        m = WHEN.match(event.strip())
+        when, what = m.groups() if m else ("", event.strip())
+        body = [Text(what, 36, INK, HEAVY, max_lines=2)]
         if reading.strip():
-            body.append(Text(reading.strip(), 30, SUB, max_lines=2))
-    return Card(body, gap=2) if len(body) > 1 else None
+            body.append(Text(reading.strip(), 32, SUB, max_lines=2))
+        day, _, hour = when.partition(" ") if ":" in when else (when, "", "")
+        time = [Text(day, 36, INK, HEAVY)] + ([Text(hour, 32, SUB)] if hour else [])
+        rows.append(Row([Stack(time, 0), Stack(body, 0)], 20, [180, None]) if when
+                    else Stack(body, 0))  # fmt: skip
+    return Section("확인할 것", ruled(rows, 10), gap=0) if rows else None
 
 
-def _cover(snap: dict, narr: dict, out_dir) -> list[str]:
+def _cover(snap: dict, narr: dict) -> list[layout.Sheet]:
     level = snap["judgment"]["level"]
     s = snap.get("soxl")
-    badge = f"{_md(s['as_of'])} 값 · 오늘 아님" if s and s["stale"] else None
+    badge = f"{_md(s['as_of'])} 값, 오늘 아님" if s and s["stale"] else None
     sig = soxl.signals(level, s)
     warn = soxl.model_warning(s)
+    _, ink, quiet = layout.FIELD.get(level, layout.FIELD["보류"])
+    head = Stack(
+        [
+            Text(f"{_kdate(snap['report_date'])} · 미국 {_md(snap['session'])} 마감", 32, quiet),
+            Text(level_words(level), 108, ink, HEAVY, lead=1.3),
+            LevelScale(LEVELS, level),
+            Gap(24),
+            Text(narr["overall_title"], 52, ink, HEAVY, max_lines=2, lead=1.28),
+            Text(narr["overall_sub"], 36, ink, max_lines=3),
+        ],
+        gap=4,
+    )
+    table = [Rule(space=12)] + ruled([_heat_row(s), _signal(sig[1]), _signal(sig[2])], 10)
+    if warn:
+        table += [Rule(space=10), Text(warn, 32, LEVEL["주의"], BOLD)]
     blocks = [
-        banner(
-            level,
-            f"시장 위험  {level}",
-            [
-                Text(narr["overall_title"], 40, INK, "bold", max_lines=2),
-                Text(narr["overall_sub"], 34, max_lines=3),
-            ],
-        ),
-        _close_tile(s, badge),
-        _heat_tile(s, badge),
-        Row([_signal_tile(sig[1], badge), _signal_tile(sig[2], badge)]),
-        Card([Text(warn, 30, LEVEL["주의"][0], "bold")], bg=LEVEL["주의"][1]) if warn else None,
+        Stack([_close(s, badge)] + table, gap=0),
         _watch(narr),
-        Card(
-            [Text("다음 장부터 이유와 지표를 설명해. 매매 지시가 아니야.", 26, SUB),
-             Text(DIRECTION_KEY, 26, SUB)],
-            bg=None,
-            pad=8,
+        Stack(
+            [Text("다음 장부터 이유와 지표를 설명해. 매매 지시가 아니야.", 30, SUB),
+             Text(DIRECTION_KEY, 30, SUB)],
+            gap=0,
         ),
     ]  # fmt: skip
-    names = layout.render(
-        out_dir,
-        "integrated",
-        "오늘의 시장",
-        f"{_kdate(snap['report_date'])} · 미국 {_md(snap['session'])} 마감",
-        blocks,
-    )
-    if len(names) > 1:
+    out = layout.plan("integrated", "", "", blocks, level, head)
+    if len(out) > 1:
         raise TextTooWide("the cover runs onto a second image: shorten overall_* and watch_*")
-    return names
+    return out
 
 
-def _gauge(name: str, gap: float, tag: str | None = None) -> list:
+def _gauge(name: str, gap: float, limit: float, last: bool, tag: str | None = None) -> Stack:
     word, color = ("높음", UP) if gap >= 0 else ("낮음", DOWN)
-    value = f"{abs(gap):.0f}% {word}" + (f"  ·  {tag}" if tag else "")
-    return [Text(name, 30, SUB, "bold"), Text(value, 44, color, "bold"), Gauge(gap), Gap(18)]
+    left = [Text(name, 34, INK, BOLD)] + ([Text(tag, 32, color, HEAVY)] if tag else [])
+    value = Text(f"{abs(gap):.0f}% {word}", 56, color, HEAVY, ha="right")
+    row = Row([Stack(left, 0), value], widths=[0.58, None], middle=True)
+    return Stack([row, Gauge(gap, limit, last)], gap=6)
 
 
-def _summary(h: dict | None, x: dict | None) -> str:
+def _summary(h: dict | None, x: dict | None) -> list[str]:
     parts = []
     if h:
         tag = heat.sharp(h)
@@ -164,50 +196,53 @@ def _summary(h: dict | None, x: dict | None) -> str:
     if x:
         side = "위야" if x["gap_pct"] >= 0 else "아래야"
         parts.append(f"긴 흐름(SOXX 200일)으로는 평균 {side}.")
-    return " ".join(parts)
+    return parts
 
 
-def _heat_page(snap: dict, out_dir) -> list[str]:
+def _heat_page(snap: dict) -> list[layout.Sheet]:
     s = snap.get("soxl") or {}
     h, x = s.get("heat"), s.get("soxx")
     if not h and not x:
         return []
-    bars = [Text("가운데 선이 평균이야. 오른쪽은 평균보다 위, 왼쪽은 아래야.", 30, SUB), Gap(18)]
+    found = []
     if h:
-        bars += _gauge("SOXL · 최근 5일 평균", h["gap5_pct"], heat.sharp(h))
-        bars += _gauge("SOXL · 최근 20일 평균", h["gap20_pct"])
+        found += [("SOXL, 최근 5일 평균보다", h["gap5_pct"], heat.sharp(h)),
+                  ("SOXL, 최근 20일 평균보다", h["gap20_pct"], None)]  # fmt: skip
     if x:
-        bars += _gauge("SOXX(1배 반도체) · 200일 평균", x["gap_pct"])
-    lines = [Text("한 줄로", 40, INK, "bold"), Text(_summary(h, x), 36, INK, "bold")]
-    lines += [Text(line, 30) for line in explain.heat(h)] if h else []
-    stale = "  (최신 마감보다 늦은 자료)" if s.get("stale") else ""
-    return layout.render(
-        out_dir,
+        found.append(("SOXX(1배 반도체), 200일 평균보다", x["gap_pct"], None))
+    # one scale for all bars, so their lengths can be compared
+    limit = max(Gauge(0).limit, math.ceil(max(abs(g) for _, g, _ in found) / 10) * 10)
+    bars = [_gauge(n, g, limit, i == len(found) - 1, tag) for i, (n, g, tag) in enumerate(found)]
+    level = snap["judgment"]["level"]
+    stale = " (최신 마감보다 늦은 자료)" if s.get("stale") else ""
+    return layout.plan(
         "heat",
         "과열 점검",
         f"평균보다 얼마나 떨어져 있나 · {_md(s['as_of'])} 종가{stale}",
-        [Card(bars), Card(lines, gap=10)],
+        [
+            Stack([Text(line, 46, INK, HEAVY, lead=1.3) for line in _summary(h, x)]),
+            Section("평균과의 거리", bars, gap=30),
+            Section("지난 1년과 비교하면", lines(explain.heat(h)), gap=0) if h else None,
+        ],
+        level,
+        tag=level_words(level),
     )
 
 
-def _soxl_card(s: dict | None, note: str) -> Card:
-    head = [Text("SOXL 지표", 40, INK, "bold")]
+def _soxl_card(s: dict | None, note: str) -> Section:
     if not s:
-        return Card(head + [Text("오늘은 SOXL 자료를 받지 못했어.", 30, SUB),
-                            Text(note, 32)])  # fmt: skip
+        return Section("SOXL 지표", [Text("오늘은 SOXL 자료를 받지 못했어.", 34), Text(note, 34)])
     t, rows = s["technical"], s["closes"]
-    stale = "  (최신 마감보다 늦은 자료)" if s["stale"] else ""
-    body = head + [Text(f"{_md(s['as_of'])} 종가 기준{stale}", 28, SUB)]
+    stale = " (최신 마감보다 늦은 자료)" if s["stale"] else ""
+    body = []
 
     def plot(ax):
-        ax.fill_between(
-            range(len(rows)), [r[2] for r in rows], [r[3] for r in rows], color="#dbe6f5"
-        )
+        ax.fill_between(range(len(rows)), [r[2] for r in rows], [r[3] for r in rows], color=BAND)
         _line(ax, [_md(r[0]) for r in rows], [r[1] for r in rows], LINE_A)
         ax.grid(axis="y", color=GRID)
 
     if len(rows) >= 2:
-        body += [Text("선은 종가, 옅은 띠는 E밴드(20일 평균 ±15%)", 26, SUB), Chart(330, plot)]
+        body += [Text("선은 종가, 회색 띠는 E밴드(20일 평균 ±15%)", 30, SUB), Chart(330, plot)]
     if t:
         lo, up = t["e_lower"], t["e_upper"]
         where = "상단 위" if t["close"] > up else "하단 아래" if t["close"] < lo else "안"
@@ -220,100 +255,98 @@ def _soxl_card(s: dict | None, note: str) -> Card:
         facts = [("지표", "계산 자료 부족")]
     n = s["next_day"]
     if n["recent"] is not None:
-        facts.append(("±5% 넘긴 날", f"상승 {n['recent_up']}% · 하락 {n['recent_down']}%"))
+        facts.append(("±5% 넘긴 날", f"상승 {n['recent_up']}%, 하락 {n['recent_down']}%"))
     if s["ma20"].get("direction"):
         facts.append(("20일선 방향", s["ma20"]["direction"]))
     if s["swing"]["count"] is not None:
         facts.append(("스윙 조건", f"{s['swing']['count']} / 3 충족"))
-    body += [Row([Text(k, 30, SUB), Text(v, 30, INK, "bold", ha="right")]) for k, v in facts]
+    body += [Text(note, 34), Rule(space=6)]
+    body += ruled([Row([Text(k, 34), Text(v, 34, INK, HEAVY, ha="right")]) for k, v in facts], 0)
     body += [
-        Gap(6),
-        Text(note, 32),
-        Text("빈도는 과거 통계이고 예측이 아니야.", 26, SUB),
+        Text("빈도는 과거 통계이고 예측이 아니야.", 30, SUB),
         meaning(explain.soxl(s)),
     ]
-    return Card(body, gap=10)
+    return Section("SOXL 지표", body, gap=6, note=f"{_md(s['as_of'])} 종가 기준{stale}")
 
 
-def _bullets(title: str, asof: str, lines: list[str], old: bool = False) -> Card:
-    body = [Text(title, 40, INK, "bold")]
-    if asof:
-        body.append(Text(asof, 26, LEVEL["위험"][0] if old else SUB))
-    return Card(body + [Text("•  " + x, 32) for x in lines], gap=12)
+def _facts(title: str, asof: str, items: list[str]) -> Section:
+    return Section(title, lines(items), gap=0, note=asof or None)
 
 
-def _issues(snap: dict, narr: dict) -> tuple[Card, Card | None]:
+def _issues(snap: dict, narr: dict) -> tuple[Section, Section | None]:
     """The open questions with the day they were renewed, and the day's deep look if any."""
     title = "SOXL 조사에서 이어 보는 쟁점"
-    lines = [narr[f"issue_{i}"] for i in (1, 2, 3) if narr.get(f"issue_{i}")]
+    items = [narr[f"issue_{i}"] for i in (1, 2, 3) if narr.get(f"issue_{i}")]
     saved, rs = snap.get("issues"), snap.get("ecc") or {"error": "missing"}
     if saved:
         late = saved["date"] != snap["report_date"]
-        asof = f"{_md(saved['date'])} 갱신" + ("  (오늘은 갱신하지 못했어)" if late else "")
-        card = _bullets(title, asof, lines, late)
+        asof = f"{_md(saved['date'])} 갱신" + (" (오늘은 갱신하지 못했어)" if late else "")
+        card = _facts(title, asof, items)
     elif rs.get("error"):
-        card = _bullets(title, "", ["오늘은 지난 조사 자료를 받지 못했어."])
+        card = _facts(title, "", ["오늘은 지난 조사 자료를 받지 못했어."])
     else:
-        old = "  (오래된 자료)" if rs["old"] else ""
-        card = _bullets(title, f"{_md(rs['date'])} 조사 기준{old}", lines, rs["old"])
+        old = " (오래된 자료)" if rs["old"] else ""
+        card = _facts(title, f"{_md(rs['date'])} 조사 기준{old}", items)
     topic = ((saved or {}).get("deep") or {}).get("topic")
     if not topic:
         return card, None
-    return card, _bullets("오늘 깊게 본 쟁점", topic, [narr[f"deep_{i}"] for i in (1, 2, 3)])
+    return card, _facts("오늘 깊게 본 쟁점", topic, [narr[f"deep_{i}"] for i in (1, 2, 3)])
 
 
-def _details(snap: dict, narr: dict, out_dir) -> list[str]:
+def _details(snap: dict, narr: dict) -> list[layout.Sheet]:
     s = snap.get("soxl")
-    sig = soxl.signals(snap["judgment"]["level"], s)
-    together = [Text("한 번에 읽으면", 40, INK, "bold"), Text(soxl.agreement(sig), 28, SUB)]
-    for i, tag in enumerate(("맞는 점", "엇갈리는 점", "SOXL엔")):
-        together += [Gap(8), Text(tag, 30, ACCENT, "bold"), Text(narr[f"overall_{i + 1}"], 32)]
-    together += [
-        Gap(8),
-        Text(macro.line(snap["macro"]) or "공식 거시 지표를 받지 못했어.", 26, SUB),
+    level = snap["judgment"]["level"]
+    sig = soxl.signals(level, s)
+    together = [
+        labelled(tag, narr[f"overall_{i + 1}"])
+        for i, tag in enumerate(("맞는 점", "엇갈리는 점", "SOXL엔"))
     ]
-
+    numbers = macro.line(snap["macro"]) or "공식 거시 지표를 받지 못했어."
+    together.append(labelled("숫자", Text(numbers, 32, SUB)))
     paths = [
-        Text("SOXL, 앞으로의 갈림길", 40, INK, "bold"),
-        Text("조건이 맞을 때의 경로이고 예측이 아니야", 26, SUB),
+        labelled(tag, narr[key], col)
+        for tag, key, col in (
+            ("▲ 상방", "path_up", UP),
+            ("● 중립", "path_mid", SUB),
+            ("▼ 하방", "path_down", DOWN),
+        )
     ]
-    for tag, key, col in (
-        ("▲ 상방", "path_up", UP),
-        ("● 중립", "path_mid", SUB),
-        ("▼ 하방", "path_down", DOWN),
-    ):
-        paths += [Gap(8), Text(tag, 30, col, "bold"), Text(narr[key], 32)]
-
     issues, deep = _issues(snap, narr)
     an = snap["agentnews"]
     if an.get("error"):
-        agent = _bullets("더 알아둘 것", "", ["오늘은 추가 뉴스를 받지 못했어."])
+        more = ["오늘은 추가 뉴스를 받지 못했어."]
     else:
-        agent = _bullets(
-            "더 알아둘 것",
-            "",
-            [narr[f"agent_{i}"] for i in (1, 2, 3) if narr.get(f"agent_{i}")],
-        )
+        more = [narr[f"agent_{i}"] for i in (1, 2, 3) if narr.get(f"agent_{i}")]
     blocks = [
-        Card(together, gap=4),
-        Card(paths, gap=4),
+        Section("한 번에 읽으면", ruled(together, 12), gap=0, note=soxl.agreement(sig)),
+        Section(
+            "SOXL, 앞으로의 갈림길",
+            ruled(paths, 12),
+            gap=0,
+            note="조건이 맞을 때의 경로이고 예측이 아니야.",
+        ),
         deep,
         _soxl_card(s, narr["soxl_note"]),
         issues,
-        agent,
-    ]  # fmt: skip
-    return layout.render(
-        out_dir,
+        _facts("더 알아둘 것", "", more),
+    ]
+    return layout.plan(
         "detail",
         "해설",
         f"{_kdate(snap['report_date'])} · SOXL과 시장을 함께 본 것",
         blocks,
+        level,
+        tag=level_words(level),
     )
 
 
-def draw(snap: dict, narr: dict, out_dir) -> tuple[list[str], list[str]]:
-    """File names of the cover and of the explanation pages."""
-    return _cover(snap, narr, out_dir), _heat_page(snap, out_dir) + _details(snap, narr, out_dir)
+def sheets(snap: dict, narr: dict) -> list[layout.Sheet]:
+    """The cover, then the explanation pages."""
+    return _cover(snap, narr) + _heat_page(snap) + _details(snap, narr)
+
+
+def draw(snap: dict, narr: dict, out_dir) -> list[str]:
+    return layout.write(out_dir, sheets(snap, narr))
 
 
 def caption(snap: dict, narr: dict) -> str:

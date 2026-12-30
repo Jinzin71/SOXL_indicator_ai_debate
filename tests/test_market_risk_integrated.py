@@ -148,9 +148,9 @@ def test_card_renders_with_and_without_sources(tmp_path, with_soxl):
     if with_soxl:
         s = soxl.load("ref", "2026-12-21", fake_git(["2026-12-18", "2026-12-21"]))
     snap = snapshot(s)
-    cover, details = integrated.draw(snap, NARR, tmp_path)
-    assert cover == ["integrated.png"] and details[0] == "detail.png"
-    assert all((tmp_path / n).stat().st_size > 10_000 for n in cover + details)
+    names = integrated.draw(snap, NARR, tmp_path)
+    assert names[:2] == ["integrated.png", "detail.png"]
+    assert all((tmp_path / n).stat().st_size > 10_000 for n in names)
     text = integrated.caption(snap, NARR)
     assert ("SOXL $44.24" in text) is with_soxl and len(text) < telegram.CAPTION_MAX
     assert "변동 경보" not in text
@@ -163,11 +163,11 @@ def test_overheating_page_comes_first_after_the_cover(tmp_path):
         "rarer_pct": 15, "volume_ratio": 0.67, "day_pct": -2.28, "day_rarer_pct": 31,
     }  # fmt: skip
     snap["soxl"]["soxx"] = {"close": 147.52, "ma200": 162.61, "gap_pct": -9.28}
-    cover, details = integrated.draw(snap, NARR, tmp_path)
-    assert cover == ["integrated.png"] and details[0] == "heat.png"
-    assert integrated._summary(snap["soxl"]["heat"], snap["soxl"]["soxx"]) == (
-        "짧게는 많이 올랐어. 긴 흐름(SOXX 200일)으로는 평균 아래야."
-    )
+    assert integrated.draw(snap, NARR, tmp_path)[:2] == ["integrated.png", "heat.png"]
+    assert integrated._summary(snap["soxl"]["heat"], snap["soxl"]["soxx"]) == [
+        "짧게는 많이 올랐어.",
+        "긴 흐름(SOXX 200일)으로는 평균 아래야.",
+    ]
 
 
 def test_a_crash_day_is_not_called_calm(tmp_path):
@@ -175,28 +175,32 @@ def test_a_crash_day_is_not_called_calm(tmp_path):
     h |= {"volume_ratio": 0.89, "day_pct": -13.77, "day_rarer_pct": 9}  # the 2026-12-22 session
 
     def tile(x):
-        return [i.s for i in integrated._heat_tile({"heat": x}, None).items if i]
+        left, value = integrated._heat_row({"heat": x}).items
+        return [left.items[0].s, value.s, left.items[1].s]
 
     assert tile(h)[1] == "하루 급락" and "하루에 14% 내렸어" in tile(h)[2]
     assert tile(h | {"day_pct": -2.0, "day_rarer_pct": 31})[1] == "급등·급락 아님"
     assert tile(h | {"rarer_pct": 10, "day_rarer_pct": 31})[1] == "단기 급락 상태"
     up = h | {"day_pct": 19.3, "day_rarer_pct": 3}  # a jump while still under the 5-day average
     assert tile(up)[1] == "하루 급등" and "5일 평균보다 9% 낮아" in tile(up)[2]
-    assert (
-        integrated._summary(h, None) == "하루 만에 크게 내렸어. 5일 평균으로는 평소 범위에 가까워."
-    )
+    assert integrated._summary(h, None) == [
+        "하루 만에 크게 내렸어.",
+        "5일 평균으로는 평소 범위에 가까워.",
+    ]
 
 
 def test_issue_card_shows_the_renewal_day_and_the_deep_look():
     def texts(card):
-        return [i.s for i in card.items]
+        from market_risk.layout import Text
+
+        return [i.s for i in card.items if isinstance(i, Text)]
 
     narr = NARR | {f"deep_{i}": f"깊게 {i}" for i in (1, 2, 3)}
     deep = {"topic": "수출통제 법안", "file": "x.md"}
     snap = snapshot(None) | {"issues": {"date": "2026-12-22", "deep": deep}}
     card, look = integrated._issues(snap, narr)
     assert texts(card)[1] == "12/22 갱신"
-    assert texts(look)[1:] == ["수출통제 법안", "•  깊게 1", "•  깊게 2", "•  깊게 3"]
+    assert texts(look)[1:] == ["수출통제 법안", "깊게 1", "깊게 2", "깊게 3"]
     snap["issues"] = {"date": "2026-12-21", "deep": None}
     card, look = integrated._issues(snap, narr)
     assert "오늘은 갱신하지 못했어" in texts(card)[1] and look is None
@@ -232,9 +236,61 @@ def test_history_goes_out_only_when_the_level_changes():
 def test_long_content_continues_on_a_second_image(tmp_path):
     from market_risk import layout
 
-    blocks = [layout.Card([layout.Text("긴 글 " * 120, 34)]) for _ in range(4)]
+    blocks = [layout.Stack([layout.Text("긴 글 " * 120, 34)]) for _ in range(4)]
     names = layout.render(tmp_path, "p", "제목", "부제", blocks)
     assert len(names) > 1 and names[1] == "p_2.png"
+
+
+def test_pages_are_as_few_and_as_even_as_possible():
+    from market_risk import layout
+
+    gap = layout.SECTION_GAP
+    assert layout._split([500 - gap, 500 - gap, 900 - gap, 100 - gap], 1000) == [0, 0, 1, 1]
+    # filling up in order would leave the last block alone on its image
+    assert layout._split([500 - gap, 300 - gap, 200 - gap, 100 - gap], 1000) == [0, 1, 1, 1]
+    assert layout._split([3000, 100], 1000) == [0, 1]  # a block taller than a page still goes out
+    assert layout._split([], 1000) == []
+
+
+def _contrast(a, b):
+    from matplotlib.colors import to_rgb
+
+    def lum(c):
+        r, g, b = (x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in to_rgb(c))
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_every_text_colour_is_readable():
+    from market_risk import layout, render
+
+    for level in render.ORDER:
+        bg, ink, quiet = layout.FIELD[level]
+        assert _contrast(bg, ink) >= 4.5 and _contrast(bg, quiet) >= 4.5, level
+        assert _contrast(layout.BG, render.LEVEL[level]) >= 4.5, level
+    for color in (layout.INK, layout.SUB, layout.UP, layout.DOWN):
+        assert _contrast(layout.BG, color) >= 4.5, color
+    assert _contrast(layout.BG, layout.LINE_B) >= 3  # large bold legend text and lines
+    assert _contrast(layout.STALE_BG, layout.STALE_INK) >= 4.5
+
+
+def test_watch_line_is_split_into_time_and_event():
+    m = integrated.WHEN.match
+    assert m("12/31 04:00 연준 회의록").groups() == ("12/31 04:00", "연준 회의록")
+    assert m("1/1 수출통제 법 발효").groups() == ("1/1", "수출통제 법 발효")
+    assert m("1/8(금) 22:30 고용").groups() == ("1/8(금) 22:30", "고용")
+    assert m("날짜 미정 서명 여부").groups() == ("날짜 미정", "서명 여부")
+    assert m("연준 회의록") is None  # shown whole, without a time column
+
+
+def test_a_long_price_stays_on_one_line():
+    s = soxl.compact(brief()) | {"stale": False}
+    s["technical"]["close"] = 1137.2
+    price = integrated._close(s, None).items[1].items[0]
+    price.height(integrated.PRICE_W)
+    assert price.lines == ["$1,137.20"]
 
 
 def test_album_is_one_message_with_one_caption(tmp_path, monkeypatch):
