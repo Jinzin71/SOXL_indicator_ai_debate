@@ -167,7 +167,8 @@ its date. On a day with a deep look, `deep_1..3` sum it up.
 /tmp/v/bin/python -m market_risk send --out /tmp/mr/out
 ```
 
-Look at every PNG listed in `/tmp/mr/out/pages.json` before sending. `TextTooWide` names a cover
+Look at every PNG listed in `/tmp/mr/out/pages.json` before sending. The look is described in
+`docs/card_design.md`. `TextTooWide` names a cover
 line that is too long and about how many characters fit: shorten it and render again. The caption is written by
 `render` (`caption.txt`).
 

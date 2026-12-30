@@ -12,7 +12,7 @@ import json
 import sys
 from pathlib import Path
 
-from market_risk import collect, issues, render, telegram
+from market_risk import collect, issues, layout, render, telegram
 from market_risk import history as hist_mod
 
 NARRATIVE_KEYS = (
@@ -332,16 +332,19 @@ def main(argv=None) -> int:
         out.mkdir(parents=True, exist_ok=True)
         for old in out.glob("*.png"):  # an earlier render may have had more pages
             old.unlink()
-        cover, details = [], []
+        sheets = []
         if integrated:
             from market_risk import integrated as card
 
-            cover, details = card.draw(snap, narr, out)
+            sheets += card.sheets(snap, narr)
             (out / "caption.txt").write_text(card.caption(snap, narr), "utf-8")
-        risk = render.daily(snap, narr, out, scenario=not integrated)
-        past = render.history(hist, snap["report_date"], out, narr["history_note"])
+        sheets += render.daily(snap, narr, scenario=not integrated)
+        past = render.history(hist, snap["report_date"], narr["history_note"])
         # The history page goes out only on the day the level changes.
-        pages = cover + details + risk + (past if render.level_changed(hist) else [])
+        for sheet in past:
+            sheet.numbered = render.level_changed(hist)
+        layout.write(out, sheets + past)
+        pages = [sheet.name for sheet in sheets + past if sheet.numbered]
         (out / "pages.json").write_text(json.dumps(pages), "utf-8")
         hist_mod.save(hist_path, hist)
         print(f"rendered in {out}: {' '.join(pages)}; level {level}")
