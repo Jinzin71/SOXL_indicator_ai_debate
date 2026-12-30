@@ -2,10 +2,11 @@
 
 The scheduled Claude run follows this file. It sends ONE Telegram message a day: an album of
 phone-sized images with one caption, in the order of `pages.json`: the 30-second cover
-(`integrated.png`), the overheating check (`heat.png`, when price data was read), the
-explanation (`detail*.png`), the US market risk check (`daily*.png`) and,
-only on the day the risk level changes, the judgment history (`history*.png`). The number of
-images therefore varies (usually 8, 9 with the history; Telegram takes at most 10). Do not modify code
+(`integrated.png`), the indexes, news and open questions (`market.png`), the reading and the paths
+(`reading.png`), the SOXL overheating check and indicators (`soxl.png`), the market risk indicators
+(`risk.png`) and, only on the day the risk level changes, the judgment history (`history.png`).
+That is 5 images, 6 with the history (the user's choice, 2026-12-30). An extra `_2` image means a
+sentence ran long: shorten it and render again. Do not modify code
 during a run. All report text is Korean, casual tone ("~했어", "~야"), for a reader who does not
 know finance terms. Never print secret values.
 
@@ -156,7 +157,7 @@ its date. On a day with a deep look, `deep_1..3` sum it up.
 - The published images and caption name no sources (the user's choice): no media, agency,
   website, report or data provider in any sentence. Keep the dates.
 - When sources disagree, say so in `overall_2` and say which is newer or more direct.
-- Judgment indicators from an older session: give the date in `subline`.
+- Judgment indicators from an older session: say the date in `overall_1` or `overall_2`.
 - `level` only with a concrete reason the rule-based level is wrong (e.g. broken data → "보류").
 
 ## 7. Render, check, send

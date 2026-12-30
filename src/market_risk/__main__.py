@@ -17,8 +17,6 @@ from market_risk import history as hist_mod
 
 NARRATIVE_KEYS = (
     "headline",
-    "subline",
-    "credit_note",
     "news_1",
     "news_2",
     "history_note",
@@ -32,8 +30,6 @@ INTEGRATED_KEYS = (
     "overall_2",
     "overall_3",
     "soxl_note",
-    "agent_1",
-    "agent_2",
     "issue_1",
     "issue_2",
     "path_up",
@@ -50,15 +46,15 @@ NARRATIVE_GUIDE = """
 Search AP and Reuters (and other major outlets if needed) for what moved US markets in the last
 session and what is scheduled in the next 1-3 days. Use only facts you found; no invented numbers.
 - headline: the day's risk picture tied to its news driver (e.g. "신용시장도 반등에 동참").
-- subline: one concrete fact from snapshot numbers that backs the headline.
 - news_1, news_2 (required), news_3 (optional): what moved the market overnight, one line each,
   concrete (who said what / which data / which stocks or sectors, with numbers from the article),
-  without naming the outlet. About 55 Korean characters max.
+  without naming the outlet. About 55 Korean characters max. A weighty item that only AgentNews has
+  belongs here too: there is no other place for it.
 - scenario_title / scenario_line1 / scenario_line2: only when there is NO integrated card
   ("<date> <event>에서 <outcome>이 나온다면" / who benefits or suffers and why / time in KST and
   what would weaken it). The integrated card's path_* and watch_* replace them.
 - Write rate and spread changes as "%p" (0.15%p), never "bp".
-- credit_note, history_note, day_note: as before.
+- history_note, day_note: as before.
 - NEVER name a source in any sentence: no media, agency, website, report or data provider
   (not even in parentheses). Write the fact and its date only.
 """
@@ -77,7 +73,6 @@ Never name a source in any sentence (no media, report, website or data provider)
   and which to weigh more, 3 what it means for SOXL / semiconductors.
 - soxl_note: one line on the SOXL numbers in plain words (60). No distance from moving
   averages (5, 20, 60 or 200 days): the overheating page draws those.
-- agent_1, agent_2, agent_3 (optional): what AgentNews adds that the other inputs do not (60).
 - issue_1, issue_2, issue_3 (optional): the three open questions of today's renewed list that
   matter most for SOXL now (60). Name the question, then the newest fact with its date. Start a
   question opened today with "새 쟁점: ". No newer fact found: say "새 소식 없음".
@@ -332,13 +327,13 @@ def main(argv=None) -> int:
         out.mkdir(parents=True, exist_ok=True)
         for old in out.glob("*.png"):  # an earlier render may have had more pages
             old.unlink()
-        sheets = []
         if integrated:
             from market_risk import integrated as card
 
-            sheets += card.sheets(snap, narr)
+            sheets = card.sheets(snap, narr)
             (out / "caption.txt").write_text(card.caption(snap, narr), "utf-8")
-        sheets += render.daily(snap, narr, scenario=not integrated)
+        else:
+            sheets = render.market(snap, narr, [render.scenario(narr)]) + render.risk(snap)
         past = render.history(hist, snap["report_date"], narr["history_note"])
         # The history page goes out only on the day the level changes.
         for sheet in past:
